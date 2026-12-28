@@ -6,6 +6,7 @@ FLAGS   = -mcpu=cortex-m4 -mthumb -Os -ffunction-sections -fdata-sections
 SRC_DIR   = firmware/src
 BUILD_DIR = firmware/build
 TARGET    ?= autopilot
+OBJ_DIR   = $(BUILD_DIR)/$(TARGET)
 LDSCRIPT  = $(SRC_DIR)/platform/stm32wle5cc.ld
 
 INCLUDES  = -I$(SRC_DIR)
@@ -14,33 +15,33 @@ INCLUDES  = -I$(SRC_DIR)
 SRC_DIRS  = $(wildcard $(SRC_DIR)/platform $(SRC_DIR)/common \
                        $(SRC_DIR)/app/$(TARGET) $(SRC_DIR)/board/$(TARGET))
 
+# Search source directories when resolving object prerequisites
+VPATH     = $(shell find $(SRC_DIRS) -type d)
+
 ASRCS     = $(shell find $(SRC_DIRS) -name '*.S')
 CSRCS     = $(shell find $(SRC_DIRS) -name '*.c')
 CXXSRCS   = $(shell find $(SRC_DIRS) -name '*.cpp')
 
-OBJS      = $(patsubst $(SRC_DIR)/%.S,$(BUILD_DIR)/%.o,$(ASRCS)) \
-            $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(CSRCS)) \
-            $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(CXXSRCS))
+OBJS      = $(addprefix $(OBJ_DIR)/,$(notdir $(ASRCS:.S=.o) $(CSRCS:.c=.o) $(CXXSRCS:.cpp=.o)))
 
-ELF       = $(BUILD_DIR)/$(TARGET).elf
-BIN       = $(BUILD_DIR)/$(TARGET).bin
+ELF       = $(OBJ_DIR)/$(TARGET).elf
+BIN       = $(OBJ_DIR)/$(TARGET).bin
 
 all: $(BIN)
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.S
-	@mkdir -p $(dir $@)
+$(OBJ_DIR):
+	mkdir -p $@
+
+$(OBJ_DIR)/%.o: %.S | $(OBJ_DIR)
 	$(CC) $(FLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
-	@mkdir -p $(dir $@)
+$(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
 	$(CC) $(FLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
-	@mkdir -p $(dir $@)
+$(OBJ_DIR)/%.o: %.cpp | $(OBJ_DIR)
 	$(CXX) $(FLAGS) $(INCLUDES) -c $< -o $@
 
-$(ELF): $(OBJS) $(LDSCRIPT)
-	@mkdir -p $(dir $@)
+$(ELF): $(OBJS) $(LDSCRIPT) | $(OBJ_DIR)
 	$(CC) $(FLAGS) -nostdlib -Wl,-T,$(LDSCRIPT) -Wl,--gc-sections $(OBJS) -o $@
 
 $(BIN): $(ELF)
