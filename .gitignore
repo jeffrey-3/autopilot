@@ -7,6 +7,10 @@ firmware/build/
 *.bin
 *.hex
 *.map
+firmware/compile_commands.json
+
+# clangd index cache
+.cache
 
 # Python bytecode
 __pycache__/

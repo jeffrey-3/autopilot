@@ -1,14 +1,13 @@
-#include "platform/registers.h"
+#include "platform/gpio.h"
 
 int main(void) {
-    RCC_AHB2ENR |= (1UL << 1); /* GPIOBEN */
-    (void)RCC_AHB2ENR;         /* dummy read to ensure clock enable takes effect */
+    constexpr gpio::Port led_port = gpio::Port::B;
+    constexpr uint8_t led_pin = 12;
 
-    GPIOB_MODER &= ~(3UL << (12 * 2)); /* PB12 output mode */
-    GPIOB_MODER |= (1UL << (12 * 2));
+    gpio::init_output(led_port, led_pin);
 
     for (;;) {
-        GPIOB_ODR ^= (1UL << 12);
+        gpio::toggle(led_port, led_pin);
         for (volatile uint32_t i = 0; i < 200000; ++i) {
             __asm volatile("nop");
         }

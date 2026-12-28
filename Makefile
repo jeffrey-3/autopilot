@@ -1,12 +1,11 @@
 CC      = arm-none-eabi-gcc
 CXX     = arm-none-eabi-g++
 OBJCOPY = arm-none-eabi-objcopy
-FLAGS   = -mcpu=cortex-m4 -mthumb -Os -ffunction-sections -fdata-sections
+FLAGS   = -mcpu=cortex-m4 -mthumb -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
 
 SRC_DIR   = firmware/src
 BUILD_DIR = firmware/build
 TARGET    ?= autopilot
-OBJ_DIR   = $(BUILD_DIR)/$(TARGET)
 LDSCRIPT  = $(SRC_DIR)/platform/stm32wle5cc.ld
 
 INCLUDES  = -I$(SRC_DIR)
@@ -22,26 +21,47 @@ ASRCS     = $(shell find $(SRC_DIRS) -name '*.S')
 CSRCS     = $(shell find $(SRC_DIRS) -name '*.c')
 CXXSRCS   = $(shell find $(SRC_DIRS) -name '*.cpp')
 
-OBJS      = $(addprefix $(OBJ_DIR)/,$(notdir $(ASRCS:.S=.o) $(CSRCS:.c=.o) $(CXXSRCS:.cpp=.o)))
+OBJS      = $(addprefix $(BUILD_DIR)/,$(notdir $(ASRCS:.S=.o) $(CSRCS:.c=.o) $(CXXSRCS:.cpp=.o)))
 
-ELF       = $(OBJ_DIR)/$(TARGET).elf
-BIN       = $(OBJ_DIR)/$(TARGET).bin
+ELF       = $(BUILD_DIR)/blink.elf
+BIN       = $(BUILD_DIR)/blink.bin
 
-all: $(BIN)
+COMPILE_DB = firmware/compile_commands.json
 
-$(OBJ_DIR):
+all: $(COMPILE_DB) $(BIN)
+
+# Compilation database for clangd (Helix), regenerated on every build
+.PHONY: FORCE
+FORCE:
+
+$(COMPILE_DB): FORCE
+	@printf '[' > $@
+	@sep=''; \
+	for src in $(CSRCS); do \
+		obj="$(BUILD_DIR)/$$(basename $${src%.c}.o)"; \
+		printf "%s\n  {\"directory\": \"$(CURDIR)\", \"file\": \"%s\", \"command\": \"$(CC) $(FLAGS) $(INCLUDES) -c %s -o %s\"}" "$$sep" "$$src" "$$src" "$$obj" >> $@; \
+		sep=","; \
+	done; \
+	for src in $(CXXSRCS); do \
+		obj="$(BUILD_DIR)/$$(basename $${src%.cpp}.o)"; \
+		printf "%s\n  {\"directory\": \"$(CURDIR)\", \"file\": \"%s\", \"command\": \"$(CXX) $(FLAGS) $(INCLUDES) -c %s -o %s\"}" "$$sep" "$$src" "$$src" "$$obj" >> $@; \
+		sep=","; \
+	done; \
+	printf '\n]\n' >> $@
+
+$(BUILD_DIR):
 	mkdir -p $@
 
-$(OBJ_DIR)/%.o: %.S | $(OBJ_DIR)
+$(BUILD_DIR)/%.o: %.S | $(BUILD_DIR)
 	$(CC) $(FLAGS) $(INCLUDES) -c $< -o $@
 
-$(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
+$(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
 	$(CC) $(FLAGS) $(INCLUDES) -c $< -o $@
 
-$(OBJ_DIR)/%.o: %.cpp | $(OBJ_DIR)
+$(BUILD_DIR)/%.o: %.cpp | $(BUILD_DIR)
 	$(CXX) $(FLAGS) $(INCLUDES) -c $< -o $@
 
-$(ELF): $(OBJS) $(LDSCRIPT) | $(OBJ_DIR)
+$(ELF): $(OBJS) $(LDSCRIPT) | $(BUILD_DIR)
 	$(CC) $(FLAGS) -nostdlib -Wl,-T,$(LDSCRIPT) -Wl,--gc-sections $(OBJS) -o $@
 
 $(BIN): $(ELF)
