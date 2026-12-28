@@ -3,27 +3,38 @@ CXX     = arm-none-eabi-g++
 OBJCOPY = arm-none-eabi-objcopy
 FLAGS   = -mcpu=cortex-m4 -mthumb -Os -ffunction-sections -fdata-sections
 
-all: blink.bin
+SRC_DIR   = firmware/src
+BUILD_DIR = firmware/build
+LDSCRIPT  = $(SRC_DIR)/stm32wle5cc.ld
 
-startup.o: startup.S
+OBJS = $(BUILD_DIR)/startup.o $(BUILD_DIR)/main.o
+ELF  = $(BUILD_DIR)/blink.elf
+BIN  = $(BUILD_DIR)/blink.bin
+
+all: $(BIN)
+
+$(BUILD_DIR):
+	mkdir -p $@
+
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.S | $(BUILD_DIR)
 	$(CC) $(FLAGS) -c $< -o $@
 
-main.o: main.cpp
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
 	$(CXX) $(FLAGS) -c $< -o $@
 
-blink.elf: startup.o main.o stm32wle5cc.ld
-	$(CC) $(FLAGS) -nostdlib -Wl,-T,stm32wle5cc.ld -Wl,--gc-sections startup.o main.o -o $@
+$(ELF): $(OBJS) $(LDSCRIPT)
+	$(CC) $(FLAGS) -nostdlib -Wl,-T,$(LDSCRIPT) -Wl,--gc-sections $(OBJS) -o $@
 
-blink.bin: blink.elf
+$(BIN): $(ELF)
 	$(OBJCOPY) -O binary $< $@
 
-flash: blink.bin
-	st-flash --reset write blink.bin 0x08000000
+flash: $(BIN)
+	st-flash --reset write $(BIN) 0x08000000
 
-flash-cube: blink.elf
-	STM32_Programmer_CLI -c port=SWD -w blink.elf -rst
+flash-cube: $(ELF)
+	STM32_Programmer_CLI -c port=SWD -w $(ELF) -rst
 
 clean:
-	rm -f *.o blink.elf blink.bin
+	rm -rf $(BUILD_DIR)
 
 .PHONY: all flash flash-cube clean

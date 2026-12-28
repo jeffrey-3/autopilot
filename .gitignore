@@ -1,0 +1,13 @@
+# Build output directory
+firmware/build/
+
+# Build artifacts
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+
+# Python bytecode
+__pycache__/
+*.py[cod]
