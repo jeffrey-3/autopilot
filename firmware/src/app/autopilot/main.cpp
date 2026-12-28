@@ -1,5 +1,6 @@
 #include "common/chip/icm45686.h"
 #include "common/chip/ms5611.h"
+#include "common/chip/sam_m10q.h"
 #include "platform/gpio.h"
 #include "platform/i2c.h"
 #include "platform/uart.h"
@@ -8,6 +9,7 @@ namespace {
 
 constexpr uint8_t kImuI2cAddr  = 0x69;
 constexpr uint8_t kBaroI2cAddr = 0x76;
+constexpr uint8_t kGpsI2cAddr  = 0x42;
 
 void print_int(int32_t value) {
     char buf[12];
@@ -69,6 +71,68 @@ void print_baro_sample(const ms5611::Sample& s) {
     uart::write("\r\n");
 }
 
+void print_padded_u32(uint32_t value, uint32_t digits) {
+    char buf[10];
+    for (uint32_t i = 0; i < digits; ++i) {
+        buf[digits - 1U - i] = static_cast<char>('0' + (value % 10U));
+        value /= 10U;
+    }
+    for (uint32_t i = 0; i < digits; ++i) {
+        uart::write_char(buf[i]);
+    }
+}
+
+void print_coord_e7(int32_t e7) {
+    uint32_t u = static_cast<uint32_t>(e7);
+    if (e7 < 0) {
+        uart::write_char('-');
+        u = 0U - u;
+    }
+    print_int(static_cast<int32_t>(u / 10000000UL));
+    uart::write_char('.');
+    print_padded_u32(u % 10000000UL, 7);
+}
+
+void print_gps_sample(const sam_m10q::Sample& s) {
+    uart::write("gps fix:");
+    print_int(s.fix_type);
+    uart::write(" ok:");
+    print_int(s.fix_ok ? 1 : 0);
+    uart::write(" sats:");
+    print_int(s.num_sv);
+    uart::write(" lat:");
+    print_coord_e7(s.lat_e7);
+    uart::write(" lon:");
+    print_coord_e7(s.lon_e7);
+    uart::write(" alt(m):");
+    print_fixed2(s.alt_m);
+    uart::write(" hAcc(m):");
+    print_fixed2(s.h_acc_m);
+    uart::write("\r\n");
+
+    uart::write("gps UTC:");
+    print_padded_u32(s.year, 4);
+    uart::write_char('-');
+    print_padded_u32(s.month, 2);
+    uart::write_char('-');
+    print_padded_u32(s.day, 2);
+    uart::write_char(' ');
+    print_padded_u32(s.hour, 2);
+    uart::write_char(':');
+    print_padded_u32(s.min, 2);
+    uart::write_char(':');
+    print_padded_u32(s.sec, 2);
+    uart::write("  vel N/E/D(m/s):");
+    print_fixed2(s.vel_n);
+    uart::write(" ");
+    print_fixed2(s.vel_e);
+    uart::write(" ");
+    print_fixed2(s.vel_d);
+    uart::write("  head(deg):");
+    print_fixed2(s.head_deg);
+    uart::write("\r\n");
+}
+
 } // namespace
 
 int main(void) {
@@ -86,6 +150,9 @@ int main(void) {
 
     bool baro_ok = ms5611::init(kBaroI2cAddr);
     uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init failed at 0x76\r\n");
+
+    bool gps_ok = sam_m10q::init(kGpsI2cAddr);
+    uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
 
     for (;;) {
         gpio::toggle(led_port, led_pin);
@@ -113,6 +180,19 @@ int main(void) {
             } else {
                 uart::write("MS5611 read error\r\n");
                 baro_ok = false;
+            }
+        }
+
+        if (!gps_ok) {
+            gps_ok = sam_m10q::init(kGpsI2cAddr);
+            uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init retry failed\r\n");
+        } else {
+            sam_m10q::Sample g;
+            if (sam_m10q::read(g)) {
+                print_gps_sample(g);
+            } else {
+                uart::write("SAM-M10Q read error\r\n");
+                gps_ok = false;
             }
         }
 
