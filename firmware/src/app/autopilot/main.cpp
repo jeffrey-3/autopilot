@@ -1,28 +1,71 @@
+#include "common/chip/icm45686.h"
+#include "common/chip/ms5611.h"
 #include "platform/gpio.h"
 #include "platform/i2c.h"
 #include "platform/uart.h"
 
 namespace {
 
-void print_hex8(uint8_t value) {
-    constexpr char hex[] = "0123456789ABCDEF";
-    uart::write_char(hex[(value >> 4) & 0x0F]);
-    uart::write_char(hex[value & 0x0F]);
+constexpr uint8_t kImuI2cAddr  = 0x69;
+constexpr uint8_t kBaroI2cAddr = 0x76;
+
+void print_int(int32_t value) {
+    char buf[12];
+    uint32_t u = static_cast<uint32_t>(value);
+    if (value < 0) {
+        uart::write_char('-');
+        u = 0U - u;
+    }
+    uint32_t i = sizeof(buf);
+    do {
+        buf[--i] = static_cast<char>('0' + (u % 10U));
+        u /= 10U;
+    } while (u != 0U);
+    while (i < sizeof(buf)) {
+        uart::write_char(buf[i++]);
+    }
 }
 
-void run_i2c_sweep(void) {
-    uint8_t found = 0;
-    uart::write("I2C sweep:");
-    for (uint8_t addr = 0x08; addr <= 0x77; ++addr) {
-        if (i2c::probe(addr)) {
-            uart::write(" 0x");
-            print_hex8(addr);
-            ++found;
-        }
+void print_fixed2(float value) {
+    if (value < 0.0f) {
+        uart::write_char('-');
+        value = -value;
     }
-    if (found == 0) {
-        uart::write(" none");
+    int32_t whole = static_cast<int32_t>(value);
+    int32_t frac = static_cast<int32_t>((value - static_cast<float>(whole)) * 100.0f + 0.5f);
+    if (frac >= 100) {
+        whole += 1;
+        frac -= 100;
     }
+    print_int(whole);
+    uart::write_char('.');
+    uart::write_char(static_cast<char>('0' + frac / 10));
+    uart::write_char(static_cast<char>('0' + frac % 10));
+}
+
+void print_sample(const icm45686::Sample& s) {
+    uart::write("a(g): ");
+    print_fixed2(s.ax);
+    uart::write(" ");
+    print_fixed2(s.ay);
+    uart::write(" ");
+    print_fixed2(s.az);
+    uart::write("  g(dps): ");
+    print_fixed2(s.gx);
+    uart::write(" ");
+    print_fixed2(s.gy);
+    uart::write(" ");
+    print_fixed2(s.gz);
+    uart::write("  T(C): ");
+    print_fixed2(s.temp_c);
+    uart::write("\r\n");
+}
+
+void print_baro_sample(const ms5611::Sample& s) {
+    uart::write("baro P(hPa): ");
+    print_fixed2(s.pressure_pa * 0.01f);
+    uart::write("  T(C): ");
+    print_fixed2(s.temp_c);
     uart::write("\r\n");
 }
 
@@ -36,10 +79,43 @@ int main(void) {
     uart::init(115200);
     i2c::init();
 
+    uart::write("hello world\r\n");
+
+    bool imu_ok = icm45686::init(kImuI2cAddr);
+    uart::write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
+
+    bool baro_ok = ms5611::init(kBaroI2cAddr);
+    uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init failed at 0x76\r\n");
+
     for (;;) {
         gpio::toggle(led_port, led_pin);
-        uart::write("hello world\r\n");
-        run_i2c_sweep();
+
+        if (!imu_ok) {
+            imu_ok = icm45686::init(kImuI2cAddr);
+            uart::write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init retry failed\r\n");
+        } else {
+            icm45686::Sample s;
+            if (icm45686::read(s)) {
+                print_sample(s);
+            } else {
+                uart::write("IMU read error\r\n");
+                imu_ok = false;
+            }
+        }
+
+        if (!baro_ok) {
+            baro_ok = ms5611::init(kBaroI2cAddr);
+            uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init retry failed\r\n");
+        } else {
+            ms5611::Sample b;
+            if (ms5611::read(b)) {
+                print_baro_sample(b);
+            } else {
+                uart::write("MS5611 read error\r\n");
+                baro_ok = false;
+            }
+        }
+
         for (volatile uint32_t i = 0; i < 200000; ++i) {
             __asm volatile("nop");
         }

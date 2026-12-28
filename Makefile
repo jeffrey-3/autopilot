@@ -62,7 +62,7 @@ $(BUILD_DIR)/%.o: %.cpp | $(BUILD_DIR)
 	$(CXX) $(FLAGS) $(INCLUDES) -c $< -o $@
 
 $(ELF): $(OBJS) $(LDSCRIPT) | $(BUILD_DIR)
-	$(CC) $(FLAGS) -nostdlib -Wl,-T,$(LDSCRIPT) -Wl,--gc-sections $(OBJS) -o $@
+	$(CC) $(FLAGS) -nostdlib -Wl,-T,$(LDSCRIPT) -Wl,--gc-sections $(OBJS) -lgcc -o $@
 
 $(BIN): $(ELF)
 	$(OBJCOPY) -O binary $< $@
