@@ -5,7 +5,7 @@
 namespace adc {
 
 // PB4 is connected to ADC1_IN3 on STM32WLE5CC.
-constexpr uint8_t kPb4Channel = 3;
+constexpr uint8_t PB4_CHANNEL = 3;
 
 // Configures PB4 as analog input, enables ADC1 clock and voltage regulator,
 // runs self-calibration, enables ADC and turns on the VREFINT measurement path.

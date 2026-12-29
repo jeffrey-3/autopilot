@@ -8,9 +8,9 @@
 
 namespace {
 
-constexpr uint8_t kImuI2cAddr  = 0x69;
-constexpr uint8_t kBaroI2cAddr = 0x76;
-constexpr uint8_t kGpsI2cAddr  = 0x42;
+constexpr uint8_t IMU_I2C_ADDR  = 0x69;
+constexpr uint8_t BARO_I2C_ADDR = 0x76;
+constexpr uint8_t GPS_I2C_ADDR  = 0x42;
 
 void print_int(int32_t value) {
     char buf[12];
@@ -146,13 +146,13 @@ int main(void) {
 
     uart::write("hello world\r\n");
 
-    bool imu_ok = icm45686::init(kImuI2cAddr);
+    bool imu_ok = icm45686::init(IMU_I2C_ADDR);
     uart::write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
 
-    bool baro_ok = ms5611::init(kBaroI2cAddr);
+    bool baro_ok = ms5611::init(BARO_I2C_ADDR);
     uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init failed at 0x76\r\n");
 
-    bool gps_ok = sam_m10q::init(kGpsI2cAddr);
+    bool gps_ok = sam_m10q::init(GPS_I2C_ADDR);
     uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
 
     bool adc_ok = adc::init();
@@ -162,7 +162,7 @@ int main(void) {
         gpio::toggle(led_port, led_pin);
 
         if (!imu_ok) {
-            imu_ok = icm45686::init(kImuI2cAddr);
+            imu_ok = icm45686::init(IMU_I2C_ADDR);
             uart::write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init retry failed\r\n");
         } else {
             icm45686::Sample s;
@@ -175,7 +175,7 @@ int main(void) {
         }
 
         if (!baro_ok) {
-            baro_ok = ms5611::init(kBaroI2cAddr);
+            baro_ok = ms5611::init(BARO_I2C_ADDR);
             uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init retry failed\r\n");
         } else {
             ms5611::Sample b;
@@ -188,7 +188,7 @@ int main(void) {
         }
 
         if (!gps_ok) {
-            gps_ok = sam_m10q::init(kGpsI2cAddr);
+            gps_ok = sam_m10q::init(GPS_I2C_ADDR);
             uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init retry failed\r\n");
         } else {
             sam_m10q::Sample g;
@@ -205,7 +205,7 @@ int main(void) {
             uart::write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init retry failed\r\n");
         } else {
             uint32_t mv = 0;
-            if (adc::read_mv(adc::kPb4Channel, mv)) {
+            if (adc::read_mv(adc::PB4_CHANNEL, mv)) {
                 uart::write("adc PB4 voltage: ");
                 print_int(static_cast<int32_t>(mv));
                 uart::write(" mV (");

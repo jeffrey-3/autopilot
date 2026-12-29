@@ -5,30 +5,30 @@
 namespace {
 
 // DDC (I2C) registers (SAM-M10Q Integration Manual UBX-22020019 section 3.2.2)
-constexpr uint8_t kRegBytesAvailableMsb = 0xFD; /* 0xFD = MSB, 0xFE = LSB of bytes available */
-constexpr uint32_t kMaxChunkRead        = 64;   /* stream bytes read per transaction at 0xFF */
+constexpr uint8_t REG_BYTES_AVAILABLE_MSB = 0xFD; /* 0xFD = MSB, 0xFE = LSB of bytes available */
+constexpr uint32_t MAX_CHUNK_READ        = 64;   /* stream bytes read per transaction at 0xFF */
 
 // UBX framing (Interface Description UBX-21035062 section 3.4)
-constexpr uint8_t kUbxSync1         = 0xB5;
-constexpr uint8_t kUbxSync2         = 0x62;
-constexpr uint8_t kUbxClassAck      = 0x05;
-constexpr uint8_t kUbxAckNakId      = 0x00;
-constexpr uint8_t kUbxAckAckId      = 0x01;
-constexpr uint8_t kUbxClassNav      = 0x01;
-constexpr uint8_t kUbxNavPvtId      = 0x07;
-constexpr uint8_t kUbxClassCfg      = 0x06;
-constexpr uint8_t kUbxCfgValsetId   = 0x8A;
-constexpr uint16_t kPvtPayloadLen   = 92; /* UBX-NAV-PVT payload size (section 3.15.11.1) */
+constexpr uint8_t UBX_SYNC1         = 0xB5;
+constexpr uint8_t UBX_SYNC2         = 0x62;
+constexpr uint8_t UBX_CLASS_ACK      = 0x05;
+constexpr uint8_t UBX_ACK_NAK_ID      = 0x00;
+constexpr uint8_t UBX_ACK_ACK_ID      = 0x01;
+constexpr uint8_t UBX_CLASS_NAV      = 0x01;
+constexpr uint8_t UBX_NAV_PVT_ID      = 0x07;
+constexpr uint8_t UBX_CLASS_CFG      = 0x06;
+constexpr uint8_t UBX_CFG_VALSET_ID   = 0x8A;
+constexpr uint16_t PVT_PAYLOAD_LEN   = 92; /* UBX-NAV-PVT payload size (section 3.15.11.1) */
 
 // Configuration keys (Interface Description section 4.9). Value storage width is given by
 // bits 30:28 of the key: 0x1 -> L (1 byte), 0x2 -> U1 (1 byte), 0x3 -> U2 (2 bytes).
-constexpr uint32_t kKeyI2cInProtUbx      = 0x10710001UL; /* CFG-I2CINPROT-UBX */
-constexpr uint32_t kKeyI2cOutProtUbx     = 0x10720001UL; /* CFG-I2COUTPROT-UBX */
-constexpr uint32_t kKeyI2cOutProtNmea    = 0x10720002UL; /* CFG-I2COUTPROT-NMEA */
-constexpr uint32_t kKeyI2cExtTimeout     = 0x10510002UL; /* CFG-I2C-EXTENDEDTIMEOUT */
-constexpr uint32_t kKeyMsgOutNavPvtI2c   = 0x20910006UL; /* CFG-MSGOUT-UBX_NAV_PVT_I2C */
-constexpr uint32_t kKeyRateMeas          = 0x30210001UL; /* CFG-RATE-MEAS (U2, ms) */
-constexpr uint16_t kMeasPeriodMs         = 250;          /* 4 Hz (default constellation max is 4 Hz) */
+constexpr uint32_t KEY_I2C_IN_PROT_UBX      = 0x10710001UL; /* CFG-I2CINPROT-UBX */
+constexpr uint32_t KEY_I2C_OUT_PROT_UBX     = 0x10720001UL; /* CFG-I2COUTPROT-UBX */
+constexpr uint32_t KEY_I2C_OUT_PROT_NMEA    = 0x10720002UL; /* CFG-I2COUTPROT-NMEA */
+constexpr uint32_t KEY_I2C_EXT_TIMEOUT     = 0x10510002UL; /* CFG-I2C-EXTENDEDTIMEOUT */
+constexpr uint32_t KEY_MSG_OUT_NAV_PVT_I2C   = 0x20910006UL; /* CFG-MSGOUT-UBX_NAV_PVT_I2C */
+constexpr uint32_t KEY_RATE_MEAS          = 0x30210001UL; /* CFG-RATE-MEAS (U2, ms) */
+constexpr uint16_t MEAS_PERIOD_MS         = 250;          /* 4 Hz (default constellation max is 4 Hz) */
 
 uint8_t g_addr = 0x42;
 bool g_inited = false;
@@ -88,10 +88,10 @@ void ck_add(uint8_t b, uint8_t& ck_a, uint8_t& ck_b) {
 // Key-value pairs are unpadded little-endian per Interface Description section 4.5.
 uint32_t build_cfg_valset(uint8_t* frame) {
     uint32_t pos = 0;
-    put_u8(frame, pos, kUbxSync1);
-    put_u8(frame, pos, kUbxSync2);
-    put_u8(frame, pos, kUbxClassCfg);
-    put_u8(frame, pos, kUbxCfgValsetId);
+    put_u8(frame, pos, UBX_SYNC1);
+    put_u8(frame, pos, UBX_SYNC2);
+    put_u8(frame, pos, UBX_CLASS_CFG);
+    put_u8(frame, pos, UBX_CFG_VALSET_ID);
     const uint32_t len_pos = pos;
     put_u16le(frame, pos, 0); /* patched with payload length below */
 
@@ -101,12 +101,12 @@ uint32_t build_cfg_valset(uint8_t* frame) {
     put_u8(frame, pos, 0x00); /* reserved */
     put_u8(frame, pos, 0x00); /* reserved */
 
-    put_u32le(frame, pos, kKeyI2cInProtUbx);     put_u8(frame, pos, 1); /* L */
-    put_u32le(frame, pos, kKeyI2cOutProtUbx);    put_u8(frame, pos, 1); /* L */
-    put_u32le(frame, pos, kKeyI2cOutProtNmea);   put_u8(frame, pos, 0); /* L */
-    put_u32le(frame, pos, kKeyI2cExtTimeout);    put_u8(frame, pos, 1); /* L */
-    put_u32le(frame, pos, kKeyMsgOutNavPvtI2c);  put_u8(frame, pos, 1); /* U1 */
-    put_u32le(frame, pos, kKeyRateMeas);         put_u16le(frame, pos, kMeasPeriodMs); /* U2 */
+    put_u32le(frame, pos, KEY_I2C_IN_PROT_UBX);     put_u8(frame, pos, 1); /* L */
+    put_u32le(frame, pos, KEY_I2C_OUT_PROT_UBX);    put_u8(frame, pos, 1); /* L */
+    put_u32le(frame, pos, KEY_I2C_OUT_PROT_NMEA);   put_u8(frame, pos, 0); /* L */
+    put_u32le(frame, pos, KEY_I2C_EXT_TIMEOUT);    put_u8(frame, pos, 1); /* L */
+    put_u32le(frame, pos, KEY_MSG_OUT_NAV_PVT_I2C);  put_u8(frame, pos, 1); /* U1 */
+    put_u32le(frame, pos, KEY_RATE_MEAS);         put_u16le(frame, pos, MEAS_PERIOD_MS); /* U2 */
 
     const uint16_t payload_len = static_cast<uint16_t>(pos - payload_start);
     frame[len_pos] = static_cast<uint8_t>(payload_len & 0xFFU);
@@ -135,7 +135,7 @@ struct Parser {
     uint8_t ck_a = 0;
     uint8_t ck_b = 0;
     bool store = false;
-    uint8_t payload[kPvtPayloadLen];
+    uint8_t payload[PVT_PAYLOAD_LEN];
 };
 
 Parser g_parser;
@@ -170,16 +170,16 @@ void decode_pvt(const uint8_t* p, sam_m10q::Sample& out) {
 void feed_byte(uint8_t b) {
     switch (g_parser.state) {
     case ParseState::Sync1:
-        if (b == kUbxSync1) {
+        if (b == UBX_SYNC1) {
             g_parser.state = ParseState::Sync2;
         }
         break;
     case ParseState::Sync2:
-        if (b == kUbxSync2) {
+        if (b == UBX_SYNC2) {
             g_parser.ck_a = 0;
             g_parser.ck_b = 0;
             g_parser.state = ParseState::Cls;
-        } else if (b != kUbxSync1) {
+        } else if (b != UBX_SYNC1) {
             g_parser.state = ParseState::Sync1;
         }
         break;
@@ -202,10 +202,10 @@ void feed_byte(uint8_t b) {
         g_parser.len |= static_cast<uint16_t>(b) << 8;
         ck_add(b, g_parser.ck_a, g_parser.ck_b);
         g_parser.pos = 0;
-        g_parser.store = (g_parser.cls == kUbxClassNav && g_parser.id == kUbxNavPvtId &&
-                          g_parser.len == kPvtPayloadLen) ||
-                         (g_parser.cls == kUbxClassAck &&
-                          (g_parser.id == kUbxAckAckId || g_parser.id == kUbxAckNakId) &&
+        g_parser.store = (g_parser.cls == UBX_CLASS_NAV && g_parser.id == UBX_NAV_PVT_ID &&
+                          g_parser.len == PVT_PAYLOAD_LEN) ||
+                         (g_parser.cls == UBX_CLASS_ACK &&
+                          (g_parser.id == UBX_ACK_ACK_ID || g_parser.id == UBX_ACK_NAK_ID) &&
                           g_parser.len == 2U);
         g_parser.state = (g_parser.len == 0U) ? ParseState::CkA : ParseState::Payload;
         break;
@@ -223,21 +223,21 @@ void feed_byte(uint8_t b) {
         if (b == g_parser.ck_a) {
             g_parser.state = ParseState::CkB;
         } else {
-            g_parser.state = (b == kUbxSync1) ? ParseState::Sync2 : ParseState::Sync1;
+            g_parser.state = (b == UBX_SYNC1) ? ParseState::Sync2 : ParseState::Sync1;
         }
         break;
     case ParseState::CkB:
         if (b == g_parser.ck_b && g_parser.store) {
-            if (g_parser.cls == kUbxClassNav && g_parser.id == kUbxNavPvtId) {
+            if (g_parser.cls == UBX_CLASS_NAV && g_parser.id == UBX_NAV_PVT_ID) {
                 decode_pvt(g_parser.payload, g_pvt);
                 g_pvt_new = true;
-            } else if (g_parser.cls == kUbxClassAck) {
+            } else if (g_parser.cls == UBX_CLASS_ACK) {
                 g_ack_cls = g_parser.payload[0];
                 g_ack_id = g_parser.payload[1];
-                g_ack_state = (g_parser.id == kUbxAckAckId) ? 1 : -1;
+                g_ack_state = (g_parser.id == UBX_ACK_ACK_ID) ? 1 : -1;
             }
         }
-        g_parser.state = (b == kUbxSync1) ? ParseState::Sync2 : ParseState::Sync1;
+        g_parser.state = (b == UBX_SYNC1) ? ParseState::Sync2 : ParseState::Sync1;
         break;
     }
 }
@@ -248,7 +248,7 @@ void feed_byte(uint8_t b) {
 // Returns false only on I2C communication error (zero bytes available is not an error).
 bool service_i2c() {
     uint8_t hdr[2];
-    if (!i2c::read_regs(g_addr, kRegBytesAvailableMsb, hdr, sizeof(hdr))) {
+    if (!i2c::read_regs(g_addr, REG_BYTES_AVAILABLE_MSB, hdr, sizeof(hdr))) {
         return false;
     }
     uint32_t avail = (static_cast<uint32_t>(hdr[0]) << 8) | hdr[1];
@@ -257,7 +257,7 @@ bool service_i2c() {
         return true;
     }
 
-    uint8_t buf[kMaxChunkRead];
+    uint8_t buf[MAX_CHUNK_READ];
     uint32_t chunk = (avail > sizeof(buf)) ? sizeof(buf) : avail;
     if (!i2c::read(g_addr, buf, chunk)) {
         return false;
@@ -269,7 +269,7 @@ bool service_i2c() {
 }
 
 bool valset_ack_done() {
-    return g_ack_state != 0 && g_ack_cls == kUbxClassCfg && g_ack_id == kUbxCfgValsetId;
+    return g_ack_state != 0 && g_ack_cls == UBX_CLASS_CFG && g_ack_id == UBX_CFG_VALSET_ID;
 }
 
 } // namespace

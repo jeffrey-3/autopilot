@@ -5,25 +5,25 @@
 namespace {
 
 // User bank 0 direct registers (datasheet DS-000577 section 16.1)
-constexpr uint8_t kRegDataStart    = 0x00; /* ACCEL_DATA_X1_UI .. TEMP_DATA0_UI (14 bytes) */
-constexpr uint8_t kRegPwrMgmt0     = 0x10;
-constexpr uint8_t kRegAccelConfig0 = 0x1B;
-constexpr uint8_t kRegGyroConfig0  = 0x1C;
-constexpr uint8_t kRegWhoAmI       = 0x72;
-constexpr uint8_t kRegMisc2        = 0x7F;
+constexpr uint8_t REG_DATA_START    = 0x00; /* ACCEL_DATA_X1_UI .. TEMP_DATA0_UI (14 bytes) */
+constexpr uint8_t REG_PWR_MGMT0     = 0x10;
+constexpr uint8_t REG_ACCEL_CONFIG0 = 0x1B;
+constexpr uint8_t REG_GYRO_CONFIG0  = 0x1C;
+constexpr uint8_t REG_WHO_AM_I       = 0x72;
+constexpr uint8_t REG_MISC2        = 0x7F;
 
-constexpr uint8_t kExpectedWhoAmI = 0xE9;
-constexpr uint8_t kSoftRstBit     = (1U << 1);
+constexpr uint8_t EXPECTED_WHO_AM_I = 0xE9;
+constexpr uint8_t SOFT_RST_BIT     = (1U << 1);
 
-constexpr uint8_t kPwrMgmt0Off = 0x00;
-constexpr uint8_t kPwrMgmt0Ln  = 0x0F; /* gyro_mode = 11 (LN), accel_mode = 11 (LN) */
+constexpr uint8_t PWR_MGMT0_OFF = 0x00;
+constexpr uint8_t PWR_MGMT0_LN  = 0x0F; /* gyro_mode = 11 (LN), accel_mode = 11 (LN) */
 
 // ACCEL_UI_FS_SEL = 1 (±16 g -> 2048 LSB/g), ACCEL_ODR = 0x08 (200 Hz).
 // ±16 g is used rather than ±32 g per silicon behavior reported for this part.
-constexpr uint8_t kAccelConfigVal = 0x18;
+constexpr uint8_t ACCEL_CONFIG_VAL = 0x18;
 
 // GYRO_UI_FS_SEL = 1 (±2000 dps -> 16.384 LSB/(deg/s)), GYRO_ODR = 0x08 (200 Hz).
-constexpr uint8_t kGyroConfigVal = 0x18;
+constexpr uint8_t GYRO_CONFIG_VAL = 0x18;
 
 uint8_t g_addr = 0x69;
 
@@ -61,17 +61,17 @@ bool init(uint8_t addr) {
     uint8_t who = 0;
     bool comm_ok = false;
     for (uint32_t attempt = 0; attempt < 5UL; ++attempt) {
-        if (i2c::read_regs(g_addr, kRegWhoAmI, &who, 1)) {
+        if (i2c::read_regs(g_addr, REG_WHO_AM_I, &who, 1)) {
             comm_ok = true;
             break;
         }
         delay_ms(2);
     }
-    if (!comm_ok || who != kExpectedWhoAmI) {
+    if (!comm_ok || who != EXPECTED_WHO_AM_I) {
         return false;
     }
 
-    if (!i2c::write_reg(g_addr, kRegMisc2, kSoftRstBit)) {
+    if (!i2c::write_reg(g_addr, REG_MISC2, SOFT_RST_BIT)) {
         return false;
     }
     delay_ms(2);
@@ -80,10 +80,10 @@ bool init(uint8_t addr) {
     bool reset_done = false;
     for (uint32_t i = 0; i < 20UL; ++i) {
         uint8_t v = 0;
-        if (!i2c::read_regs(g_addr, kRegMisc2, &v, 1)) {
+        if (!i2c::read_regs(g_addr, REG_MISC2, &v, 1)) {
             return false;
         }
-        if ((v & kSoftRstBit) == 0) {
+        if ((v & SOFT_RST_BIT) == 0) {
             reset_done = true;
             break;
         }
@@ -93,21 +93,21 @@ bool init(uint8_t addr) {
         return false;
     }
 
-    if (!i2c::write_reg(g_addr, kRegPwrMgmt0, kPwrMgmt0Off)) {
+    if (!i2c::write_reg(g_addr, REG_PWR_MGMT0, PWR_MGMT0_OFF)) {
         return false;
     }
     delay_ms(1);
 
-    if (!i2c::write_reg(g_addr, kRegAccelConfig0, kAccelConfigVal) ||
-        !i2c::write_reg(g_addr, kRegGyroConfig0, kGyroConfigVal) ||
-        !i2c::write_reg(g_addr, kRegPwrMgmt0, kPwrMgmt0Ln)) {
+    if (!i2c::write_reg(g_addr, REG_ACCEL_CONFIG0, ACCEL_CONFIG_VAL) ||
+        !i2c::write_reg(g_addr, REG_GYRO_CONFIG0, GYRO_CONFIG_VAL) ||
+        !i2c::write_reg(g_addr, REG_PWR_MGMT0, PWR_MGMT0_LN)) {
         return false;
     }
 
     /* Datasheet startup times: accel 10 ms, gyro 35 ms from LN enable to valid data. */
     delay_ms(40);
 
-    if (!i2c::read_regs(g_addr, kRegWhoAmI, &who, 1) || who != kExpectedWhoAmI) {
+    if (!i2c::read_regs(g_addr, REG_WHO_AM_I, &who, 1) || who != EXPECTED_WHO_AM_I) {
         return false;
     }
     return true;
@@ -115,7 +115,7 @@ bool init(uint8_t addr) {
 
 bool read(Sample& out) {
     uint8_t buf[14];
-    if (!i2c::read_regs(g_addr, kRegDataStart, buf, sizeof(buf))) {
+    if (!i2c::read_regs(g_addr, REG_DATA_START, buf, sizeof(buf))) {
         return false;
     }
 

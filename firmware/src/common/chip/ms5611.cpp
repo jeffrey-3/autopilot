@@ -5,16 +5,16 @@
 namespace {
 
 // Datasheet DS MS5611-01BA03 command bytes (Figure 4)
-constexpr uint8_t kCmdReset           = 0x1E;
-constexpr uint8_t kCmdAdcRead         = 0x00;
-constexpr uint8_t kCmdConvertD1Osr4096 = 0x48; /* pressure, OSR = 4096 */
-constexpr uint8_t kCmdConvertD2Osr4096 = 0x58; /* temperature, OSR = 4096 */
-constexpr uint8_t kCmdPromReadBase    = 0xA0; /* + 2 * word_index (0..7) */
+constexpr uint8_t CMD_RESET           = 0x1E;
+constexpr uint8_t CMD_ADC_READ         = 0x00;
+constexpr uint8_t CMD_CONVERT_D1_OSR4096 = 0x48; /* pressure, OSR = 4096 */
+constexpr uint8_t CMD_CONVERT_D2_OSR4096 = 0x58; /* temperature, OSR = 4096 */
+constexpr uint8_t CMD_PROM_READ_BASE    = 0xA0; /* + 2 * word_index (0..7) */
 
-constexpr uint32_t kPromWords = 8;
+constexpr uint32_t PROM_WORDS = 8;
 
 uint8_t g_addr = 0x76;
-uint16_t g_c[kPromWords] = {}; /* C1..C6 stored at g_c[1]..g_c[6] */
+uint16_t g_c[PROM_WORDS] = {}; /* C1..C6 stored at g_c[1]..g_c[6] */
 bool g_cal_valid = false;
 
 // Coarse busy-wait calibrated for the 4 MHz MSI core clock (~1.1 us per requested us).
@@ -55,7 +55,7 @@ uint8_t prom_crc4(uint16_t* prom) {
 // Datasheet Figures 11 & 12: STOP after the PROM command byte, then a fresh
 // read-only START to clock out 16 bits MSB-first (not a repeated START).
 bool read_prom_word(uint8_t index, uint16_t& out) {
-    uint8_t cmd = static_cast<uint8_t>(kCmdPromReadBase + index * 2U);
+    uint8_t cmd = static_cast<uint8_t>(CMD_PROM_READ_BASE + index * 2U);
     if (!i2c::write(g_addr, &cmd, 1)) {
         return false;
     }
@@ -80,7 +80,7 @@ bool read_adc(uint8_t convert_cmd, uint32_t& out) {
     /* OSR 4096 max conversion time is 9.04 ms (datasheet table p.3). */
     delay_ms(10);
 
-    cmd = kCmdAdcRead;
+    cmd = CMD_ADC_READ;
     if (!i2c::write(g_addr, &cmd, 1)) {
         return false;
     }
@@ -109,7 +109,7 @@ bool init(uint8_t addr) {
     delay_ms(5); /* power-on settle before first I2C access */
 
     bool reset_ok = false;
-    uint8_t cmd = kCmdReset;
+    uint8_t cmd = CMD_RESET;
     for (uint32_t attempt = 0; attempt < 5UL; ++attempt) {
         if (i2c::write(g_addr, &cmd, 1)) {
             reset_ok = true;
@@ -124,9 +124,9 @@ bool init(uint8_t addr) {
     /* PROM reload into internal registers takes max 2.8 ms after reset. */
     delay_ms(5);
 
-    uint16_t prom[kPromWords];
+    uint16_t prom[PROM_WORDS];
     bool all_zero = true;
-    for (uint8_t i = 0; i < kPromWords; ++i) {
+    for (uint8_t i = 0; i < PROM_WORDS; ++i) {
         if (!read_prom_word(i, prom[i])) {
             return false;
         }
@@ -140,8 +140,8 @@ bool init(uint8_t addr) {
 
     /* CRC-4 sits in the low nibble of PROM word 7 (serial code in bits 15:4). */
     const uint8_t crc_stored = static_cast<uint8_t>(prom[7] & 0x0FU);
-    uint16_t crc_buf[kPromWords];
-    for (uint8_t i = 0; i < kPromWords; ++i) {
+    uint16_t crc_buf[PROM_WORDS];
+    for (uint8_t i = 0; i < PROM_WORDS; ++i) {
         crc_buf[i] = prom[i];
     }
     crc_buf[7] &= 0xFF00U;
@@ -163,7 +163,7 @@ bool read(Sample& out) {
 
     uint32_t d2 = 0; /* uncompensated temperature */
     uint32_t d1 = 0; /* uncompensated pressure */
-    if (!read_adc(kCmdConvertD2Osr4096, d2) || !read_adc(kCmdConvertD1Osr4096, d1)) {
+    if (!read_adc(CMD_CONVERT_D2_OSR4096, d2) || !read_adc(CMD_CONVERT_D1_OSR4096, d1)) {
         return false;
     }
 

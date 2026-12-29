@@ -2,7 +2,209 @@
 
 #include <stdint.h>
 
-#define RCC_AHB2ENR  (*(volatile uint32_t *)0x5800004CUL) /* RCC base 0x58000000 + 0x4C */
-#define RCC_APB1ENR1 (*(volatile uint32_t *)0x58000058UL) /* RCC base 0x58000000 + 0x58 */
-#define GPIOB_MODER (*(volatile uint32_t *)0x48000400UL) /* GPIOB base 0x48000400 */
-#define GPIOB_ODR   (*(volatile uint32_t *)0x48000414UL) /* GPIOB base + 0x14 */
+/* -------------------------------------------------------------------------- */
+/* Peripheral base addresses                                                   */
+/* -------------------------------------------------------------------------- */
+#define PERIPH_BASE        (0x40000000UL)
+#define APB1PERIPH_BASE    (PERIPH_BASE)
+#define APB2PERIPH_BASE    (PERIPH_BASE + 0x00010000UL)
+#define AHB2PERIPH_BASE    (PERIPH_BASE + 0x08000000UL)
+
+#define RCC_BASE           (0x58000000UL)
+#define GPIOA_BASE         (AHB2PERIPH_BASE + 0x0000UL)
+#define GPIOB_BASE         (AHB2PERIPH_BASE + 0x0400UL)
+#define GPIOC_BASE         (AHB2PERIPH_BASE + 0x0800UL)
+#define GPIOH_BASE         (AHB2PERIPH_BASE + 0x1C00UL)
+#define I2C1_BASE          (APB1PERIPH_BASE + 0x5400UL)
+#define USART2_BASE        (APB1PERIPH_BASE + 0x4400UL)
+#define ADC1_BASE          (APB2PERIPH_BASE + 0x2400UL)
+#define ADC1_COMMON_BASE   (ADC1_BASE + 0x308UL)
+
+/* System memory */
+#define VREFINT_CAL_ADDR   (0x1FFF75AAUL) /* VREFINT factory calibration @ 3.0 V (30 C), 16-bit */
+
+/* -------------------------------------------------------------------------- */
+/* Register access helpers                                                     */
+/* -------------------------------------------------------------------------- */
+#define REG32(addr)        (*(volatile uint32_t *)(addr))
+
+/* -------------------------------------------------------------------------- */
+/* RCC                                                                         */
+/* -------------------------------------------------------------------------- */
+#define RCC_AHB2ENR_OFFSET    (0x4CUL)
+#define RCC_APB1ENR1_OFFSET   (0x58UL)
+#define RCC_APB2ENR_OFFSET    (0x60UL)
+
+#define RCC_AHB2ENR           REG32(RCC_BASE + RCC_AHB2ENR_OFFSET)
+#define RCC_APB1ENR1          REG32(RCC_BASE + RCC_APB1ENR1_OFFSET)
+#define RCC_APB2ENR           REG32(RCC_BASE + RCC_APB2ENR_OFFSET)
+
+#define RCC_AHB2ENR_GPIOAEN   (1UL << 0)
+#define RCC_AHB2ENR_GPIOBEN   (1UL << 1)
+#define RCC_AHB2ENR_GPIOCEN   (1UL << 2)
+#define RCC_AHB2ENR_GPIOHEN   (1UL << 7)
+
+#define RCC_APB1ENR1_USART2EN (1UL << 17)
+#define RCC_APB1ENR1_I2C1EN   (1UL << 21)
+
+#define RCC_APB2ENR_ADCEN     (1UL << 9)
+
+/* -------------------------------------------------------------------------- */
+/* GPIO                                                                        */
+/* -------------------------------------------------------------------------- */
+#define GPIO_MODER_OFFSET     (0x00UL)
+#define GPIO_OTYPER_OFFSET    (0x04UL)
+#define GPIO_OSPEEDR_OFFSET   (0x08UL)
+#define GPIO_PUPDR_OFFSET     (0x0CUL)
+#define GPIO_IDR_OFFSET       (0x10UL)
+#define GPIO_ODR_OFFSET       (0x14UL)
+#define GPIO_BSRR_OFFSET      (0x18UL)
+#define GPIO_AFRL_OFFSET      (0x20UL)
+#define GPIO_AFRH_OFFSET      (0x24UL)
+
+#define GPIO_MODER_MODE_INPUT     (0x0UL)
+#define GPIO_MODER_MODE_OUTPUT    (0x1UL)
+#define GPIO_MODER_MODE_AF        (0x2UL)
+#define GPIO_MODER_MODE_ANALOG    (0x3UL)
+
+#define GPIO_OTYPER_PUSH_PULL     (0x0UL)
+#define GPIO_OTYPER_OPEN_DRAIN    (0x1UL)
+
+#define GPIO_OSPEEDR_HIGH         (0x2UL)
+
+#define GPIO_PUPDR_NONE           (0x0UL)
+#define GPIO_PUPDR_PULLUP         (0x1UL)
+
+/* Convenience register accessors by base */
+#define GPIO_MODER(base)      REG32((base) + GPIO_MODER_OFFSET)
+#define GPIO_OTYPER(base)     REG32((base) + GPIO_OTYPER_OFFSET)
+#define GPIO_OSPEEDR(base)    REG32((base) + GPIO_OSPEEDR_OFFSET)
+#define GPIO_PUPDR(base)      REG32((base) + GPIO_PUPDR_OFFSET)
+#define GPIO_IDR(base)        REG32((base) + GPIO_IDR_OFFSET)
+#define GPIO_ODR(base)        REG32((base) + GPIO_ODR_OFFSET)
+#define GPIO_BSRR(base)       REG32((base) + GPIO_BSRR_OFFSET)
+#define GPIO_AFRL(base)       REG32((base) + GPIO_AFRL_OFFSET)
+#define GPIO_AFRH(base)       REG32((base) + GPIO_AFRH_OFFSET)
+
+/* -------------------------------------------------------------------------- */
+/* I2C1                                                                        */
+/* -------------------------------------------------------------------------- */
+#define I2C_CR1_OFFSET        (0x00UL)
+#define I2C_CR2_OFFSET        (0x04UL)
+#define I2C_TIMINGR_OFFSET    (0x10UL)
+#define I2C_ISR_OFFSET        (0x18UL)
+#define I2C_ICR_OFFSET        (0x1CUL)
+#define I2C_RXDR_OFFSET       (0x24UL)
+#define I2C_TXDR_OFFSET       (0x28UL)
+
+#define I2C_CR1_PE            (1UL << 0)
+
+#define I2C_CR2_RD_WRN        (1UL << 10)
+#define I2C_CR2_START         (1UL << 13)
+#define I2C_CR2_STOP          (1UL << 14)
+#define I2C_CR2_NACK          (1UL << 15)
+#define I2C_CR2_NBYTES_Pos    (16U)
+#define I2C_CR2_NBYTES_Msk    (0xFFUL << I2C_CR2_NBYTES_Pos)
+#define I2C_CR2_AUTOEND       (1UL << 25)
+#define I2C_CR2_SADD_Pos      (0U)
+
+#define I2C_ISR_TXE           (1UL << 0)
+#define I2C_ISR_TXIS          (1UL << 1)
+#define I2C_ISR_RXNE          (1UL << 2)
+#define I2C_ISR_ADDR          (1UL << 3)
+#define I2C_ISR_NACKF         (1UL << 4)
+#define I2C_ISR_STOPF         (1UL << 5)
+#define I2C_ISR_TC            (1UL << 6)
+#define I2C_ISR_TCR           (1UL << 7)
+#define I2C_ISR_BERR          (1UL << 8)
+#define I2C_ISR_ARLO          (1UL << 9)
+#define I2C_ISR_OVR           (1UL << 10)
+#define I2C_ISR_BUSY          (1UL << 15)
+
+#define I2C_ICR_ADDRCF        (1UL << 3)
+#define I2C_ICR_NACKCF        (1UL << 4)
+#define I2C_ICR_STOPCF        (1UL << 5)
+#define I2C_ICR_BERRCF        (1UL << 8)
+#define I2C_ICR_ARLOCF        (1UL << 9)
+#define I2C_ICR_OVRCF         (1UL << 10)
+
+/* Convenience register accessors */
+#define I2C1_CR1              REG32(I2C1_BASE + I2C_CR1_OFFSET)
+#define I2C1_CR2              REG32(I2C1_BASE + I2C_CR2_OFFSET)
+#define I2C1_TIMINGR          REG32(I2C1_BASE + I2C_TIMINGR_OFFSET)
+#define I2C1_ISR              REG32(I2C1_BASE + I2C_ISR_OFFSET)
+#define I2C1_ICR              REG32(I2C1_BASE + I2C_ICR_OFFSET)
+#define I2C1_RXDR             REG32(I2C1_BASE + I2C_RXDR_OFFSET)
+#define I2C1_TXDR             REG32(I2C1_BASE + I2C_TXDR_OFFSET)
+
+/* -------------------------------------------------------------------------- */
+/* USART2                                                                      */
+/* -------------------------------------------------------------------------- */
+#define USART_CR1_OFFSET      (0x00UL)
+#define USART_CR2_OFFSET      (0x04UL)
+#define USART_BRR_OFFSET      (0x0CUL)
+#define USART_ISR_OFFSET      (0x1CUL)
+#define USART_TDR_OFFSET      (0x28UL)
+
+#define USART_CR1_UE          (1UL << 0)
+#define USART_CR1_RE          (1UL << 2)
+#define USART_CR1_TE          (1UL << 3)
+
+#define USART_ISR_TXE         (1UL << 7)
+#define USART_ISR_TC          (1UL << 6)
+
+#define USART2_CR1            REG32(USART2_BASE + USART_CR1_OFFSET)
+#define USART2_CR2            REG32(USART2_BASE + USART_CR2_OFFSET)
+#define USART2_BRR            REG32(USART2_BASE + USART_BRR_OFFSET)
+#define USART2_ISR            REG32(USART2_BASE + USART_ISR_OFFSET)
+#define USART2_TDR            REG32(USART2_BASE + USART_TDR_OFFSET)
+
+/* -------------------------------------------------------------------------- */
+/* ADC1 (STM32WL ADC, STM32G0/L0-style CHSELR register map)                   */
+/* -------------------------------------------------------------------------- */
+#define ADC_ISR_OFFSET        (0x00UL)
+#define ADC_IER_OFFSET        (0x04UL)
+#define ADC_CR_OFFSET         (0x08UL)
+#define ADC_CFGR1_OFFSET      (0x0CUL)
+#define ADC_CFGR2_OFFSET      (0x10UL)
+#define ADC_SMPR_OFFSET       (0x14UL)
+#define ADC_CHSELR_OFFSET     (0x28UL)
+#define ADC_DR_OFFSET         (0x40UL)
+#define ADC_CALFACT_OFFSET    (0xB4UL)
+#define ADC_CCR_OFFSET        (0x308UL) /* offset from ADC1_BASE to ADC common CCR */
+
+#define ADC_ISR_ADRDY         (1UL << 0)
+#define ADC_ISR_EOSMP         (1UL << 1)
+#define ADC_ISR_EOC           (1UL << 2)
+#define ADC_ISR_EOS           (1UL << 3)
+#define ADC_ISR_OVR           (1UL << 4)
+#define ADC_ISR_EOCAL         (1UL << 11)
+#define ADC_ISR_CCRDY         (1UL << 13)
+
+#define ADC_CR_ADEN           (1UL << 0)
+#define ADC_CR_ADDIS          (1UL << 1)
+#define ADC_CR_ADSTART        (1UL << 2)
+#define ADC_CR_ADSTP          (1UL << 4)
+#define ADC_CR_ADVREGEN       (1UL << 28)
+#define ADC_CR_ADCAL          (1UL << 31)
+
+/* CR bits with HW property "rs": write 0 has no effect */
+#define ADC_CR_RS_MASK        (ADC_CR_ADCAL | ADC_CR_ADEN | ADC_CR_ADDIS | ADC_CR_ADSTART | ADC_CR_ADSTP)
+
+#define ADC_CFGR2_CKMODE_Pos  (30U)
+#define ADC_CFGR2_CKMODE_PCLK_DIV2 (1UL << ADC_CFGR2_CKMODE_Pos)
+
+#define ADC_SMPR_SMP1_MAX     (7UL) /* 160.5 ADC clock cycles */
+
+#define ADC_CCR_VREFEN        (1UL << 22)
+
+#define ADC1_ISR              REG32(ADC1_BASE + ADC_ISR_OFFSET)
+#define ADC1_IER              REG32(ADC1_BASE + ADC_IER_OFFSET)
+#define ADC1_CR               REG32(ADC1_BASE + ADC_CR_OFFSET)
+#define ADC1_CFGR1            REG32(ADC1_BASE + ADC_CFGR1_OFFSET)
+#define ADC1_CFGR2            REG32(ADC1_BASE + ADC_CFGR2_OFFSET)
+#define ADC1_SMPR             REG32(ADC1_BASE + ADC_SMPR_OFFSET)
+#define ADC1_CHSELR           REG32(ADC1_BASE + ADC_CHSELR_OFFSET)
+#define ADC1_DR               REG32(ADC1_BASE + ADC_DR_OFFSET)
+#define ADC1_CALFACT          REG32(ADC1_BASE + ADC_CALFACT_OFFSET)
+#define ADC1_CCR              REG32(ADC1_BASE + ADC_CCR_OFFSET)
