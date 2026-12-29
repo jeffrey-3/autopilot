@@ -138,7 +138,7 @@ void print_gps_sample(const Uart& uart, const sam_m10q::Sample& s) {
 
 int main(void) {
     const Gpio led(Gpio::Port::B, 12);
-    const Uart uart(115200);
+    const Uart uart(Uart::Peripheral::USART2, 115200);
     const I2c i2c{};
     const Adc pb4_adc(Adc::PB4_CHANNEL);
 

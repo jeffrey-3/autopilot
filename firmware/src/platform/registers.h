@@ -17,6 +17,8 @@
 #define GPIOH_BASE         (AHB2PERIPH_BASE + 0x1C00UL)
 #define I2C1_BASE          (APB1PERIPH_BASE + 0x5400UL)
 #define USART2_BASE        (APB1PERIPH_BASE + 0x4400UL)
+#define LPUART1_BASE       (APB1PERIPH_BASE + 0x8000UL)
+#define USART1_BASE        (APB2PERIPH_BASE + 0x3800UL)
 #define ADC1_BASE          (APB2PERIPH_BASE + 0x2400UL)
 #define ADC1_COMMON_BASE   (ADC1_BASE + 0x308UL)
 
@@ -33,11 +35,15 @@
 /* -------------------------------------------------------------------------- */
 #define RCC_AHB2ENR_OFFSET    (0x4CUL)
 #define RCC_APB1ENR1_OFFSET   (0x58UL)
+#define RCC_APB1ENR2_OFFSET   (0x5CUL)
 #define RCC_APB2ENR_OFFSET    (0x60UL)
+#define RCC_CCIPR_OFFSET      (0x88UL)
 
 #define RCC_AHB2ENR           REG32(RCC_BASE + RCC_AHB2ENR_OFFSET)
 #define RCC_APB1ENR1          REG32(RCC_BASE + RCC_APB1ENR1_OFFSET)
+#define RCC_APB1ENR2          REG32(RCC_BASE + RCC_APB1ENR2_OFFSET)
 #define RCC_APB2ENR           REG32(RCC_BASE + RCC_APB2ENR_OFFSET)
+#define RCC_CCIPR             REG32(RCC_BASE + RCC_CCIPR_OFFSET)
 
 #define RCC_AHB2ENR_GPIOAEN   (1UL << 0)
 #define RCC_AHB2ENR_GPIOBEN   (1UL << 1)
@@ -47,7 +53,23 @@
 #define RCC_APB1ENR1_USART2EN (1UL << 17)
 #define RCC_APB1ENR1_I2C1EN   (1UL << 21)
 
+#define RCC_APB1ENR2_LPUART1EN (1UL << 0)
+
+#define RCC_APB2ENR_USART1EN  (1UL << 14)
 #define RCC_APB2ENR_ADCEN     (1UL << 9)
+
+/* RCC_CCIPR kernel clock mux fields (00 = PCLK for USART1/USART2/LPUART1) */
+#define RCC_CCIPR_USART1SEL_Pos   (0U)
+#define RCC_CCIPR_USART1SEL_Msk   (0x3UL << RCC_CCIPR_USART1SEL_Pos)
+#define RCC_CCIPR_USART1SEL       RCC_CCIPR_USART1SEL_Msk
+
+#define RCC_CCIPR_USART2SEL_Pos   (2U)
+#define RCC_CCIPR_USART2SEL_Msk   (0x3UL << RCC_CCIPR_USART2SEL_Pos)
+#define RCC_CCIPR_USART2SEL       RCC_CCIPR_USART2SEL_Msk
+
+#define RCC_CCIPR_LPUART1SEL_Pos  (10U)
+#define RCC_CCIPR_LPUART1SEL_Msk  (0x3UL << RCC_CCIPR_LPUART1SEL_Pos)
+#define RCC_CCIPR_LPUART1SEL      RCC_CCIPR_LPUART1SEL_Msk
 
 /* -------------------------------------------------------------------------- */
 /* GPIO                                                                        */
@@ -138,13 +160,14 @@
 #define I2C1_TXDR             REG32(I2C1_BASE + I2C_TXDR_OFFSET)
 
 /* -------------------------------------------------------------------------- */
-/* USART2                                                                      */
+/* USART1 / USART2 / LPUART1                                                   */
 /* -------------------------------------------------------------------------- */
 #define USART_CR1_OFFSET      (0x00UL)
 #define USART_CR2_OFFSET      (0x04UL)
 #define USART_BRR_OFFSET      (0x0CUL)
 #define USART_ISR_OFFSET      (0x1CUL)
 #define USART_TDR_OFFSET      (0x28UL)
+#define LPUART_PRESC_OFFSET   (0x2CUL)
 
 #define USART_CR1_UE          (1UL << 0)
 #define USART_CR1_RE          (1UL << 2)
@@ -153,11 +176,38 @@
 #define USART_ISR_TXE         (1UL << 7)
 #define USART_ISR_TC          (1UL << 6)
 
+#define USART_BRR_BRR_Pos     (0U)
+#define USART_BRR_BRR_Msk     (0xFFFFUL << USART_BRR_BRR_Pos)
+
+#define LPUART_BRR_BRR_Pos    (0U)
+#define LPUART_BRR_BRR_Msk    (0xFFFFFUL << LPUART_BRR_BRR_Pos)
+#define LPUART_BRR_MIN        (0x300UL)
+
+/* Convenience register accessors */
+#define USART_CR1(base)       REG32((base) + USART_CR1_OFFSET)
+#define USART_CR2(base)       REG32((base) + USART_CR2_OFFSET)
+#define USART_BRR(base)       REG32((base) + USART_BRR_OFFSET)
+#define USART_ISR(base)       REG32((base) + USART_ISR_OFFSET)
+#define USART_TDR(base)       REG32((base) + USART_TDR_OFFSET)
+#define LPUART_PRESC(base)    REG32((base) + LPUART_PRESC_OFFSET)
+
+#define USART1_CR1            REG32(USART1_BASE + USART_CR1_OFFSET)
+#define USART1_CR2            REG32(USART1_BASE + USART_CR2_OFFSET)
+#define USART1_BRR            REG32(USART1_BASE + USART_BRR_OFFSET)
+#define USART1_ISR            REG32(USART1_BASE + USART_ISR_OFFSET)
+#define USART1_TDR            REG32(USART1_BASE + USART_TDR_OFFSET)
+
 #define USART2_CR1            REG32(USART2_BASE + USART_CR1_OFFSET)
 #define USART2_CR2            REG32(USART2_BASE + USART_CR2_OFFSET)
 #define USART2_BRR            REG32(USART2_BASE + USART_BRR_OFFSET)
 #define USART2_ISR            REG32(USART2_BASE + USART_ISR_OFFSET)
 #define USART2_TDR            REG32(USART2_BASE + USART_TDR_OFFSET)
+
+#define LPUART1_CR1           REG32(LPUART1_BASE + USART_CR1_OFFSET)
+#define LPUART1_CR2           REG32(LPUART1_BASE + USART_CR2_OFFSET)
+#define LPUART1_BRR           REG32(LPUART1_BASE + USART_BRR_OFFSET)
+#define LPUART1_ISR           REG32(LPUART1_BASE + USART_ISR_OFFSET)
+#define LPUART1_TDR           REG32(LPUART1_BASE + USART_TDR_OFFSET)
 
 /* -------------------------------------------------------------------------- */
 /* ADC1 (STM32WL ADC, STM32G0/L0-style CHSELR register map)                   */
