@@ -4,7 +4,34 @@
 
 namespace {
 
-constexpr uint8_t PB4_PIN = 4;
+uint32_t port_base(Gpio::Port port) {
+    switch (port) {
+        case Gpio::Port::A: return GPIOA_BASE;
+        case Gpio::Port::B: return GPIOB_BASE;
+        case Gpio::Port::C: return GPIOC_BASE;
+        case Gpio::Port::H: return GPIOH_BASE;
+    }
+    return 0U;
+}
+
+// Returns the ADC1 input channel for a pin, or -1 if the pin has no ADC input.
+int channel_for_pin(Gpio::Port port, uint8_t pin) {
+    if (port == Gpio::Port::A) {
+        if (pin >= 10U && pin <= 15U) {
+            return static_cast<int>(pin - 4U); /* PA10..PA15 -> IN6..IN11 */
+        }
+        return -1;
+    }
+    if (port == Gpio::Port::B) {
+        switch (pin) {
+            case 2U: return 4;
+            case 3U: return 2;
+            case 4U: return 3;
+            default: return -1;
+        }
+    }
+    return -1;
+}
 
 // Channel 13 is VREFINT (enabled via ADC common CCR VREFEN).
 constexpr uint8_t VREF_INT_CHANNEL = 13;
@@ -56,15 +83,21 @@ bool disable_adc() {
 } // namespace
 
 bool Adc::init() const {
-    RCC_AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
+    const int channel = channel_for_pin(port_, pin_);
+    const uint32_t base = port_base(port_);
+    if (channel < 0 || base == 0U) {
+        return false;
+    }
+
+    RCC_AHB2ENR |= (1UL << static_cast<uint32_t>(port_));
     RCC_APB2ENR |= RCC_APB2ENR_ADCEN;
     volatile uint32_t clock_sync = RCC_AHB2ENR | RCC_APB2ENR;
     (void)clock_sync; /* dummy reads so clock enables take effect */
 
-    const uint32_t pin_shift = static_cast<uint32_t>(PB4_PIN) * 2U;
-    GPIO_MODER(GPIOB_BASE) = (GPIO_MODER(GPIOB_BASE) & ~(3UL << pin_shift)) |
-                             (GPIO_MODER_MODE_ANALOG << pin_shift);
-    GPIO_PUPDR(GPIOB_BASE) &= ~(3UL << pin_shift); /* no internal pull-up/down */
+    const uint32_t pin_shift = static_cast<uint32_t>(pin_) * 2U;
+    GPIO_MODER(base) = (GPIO_MODER(base) & ~(3UL << pin_shift)) |
+                       (GPIO_MODER_MODE_ANALOG << pin_shift);
+    GPIO_PUPDR(base) &= ~(3UL << pin_shift); /* no internal pull-up/down */
 
     if (!disable_adc()) {
         return false;
@@ -119,7 +152,11 @@ bool Adc::init() const {
 }
 
 bool Adc::read_raw(uint16_t& raw) const {
-    return read_channel(channel_, raw);
+    const int channel = channel_for_pin(port_, pin_);
+    if (channel < 0) {
+        return false;
+    }
+    return read_channel(static_cast<uint8_t>(channel), raw);
 }
 
 bool Adc::read_channel(uint8_t channel, uint16_t& raw) const {

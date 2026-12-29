@@ -73,6 +73,18 @@ void print_padded_u32(const Uart& uart, uint32_t value, uint32_t digits) {
     }
 }
 
+void print_voltage(const Uart& uart, const char* name, uint32_t mv) {
+    uart.write("adc ");
+    uart.write(name);
+    uart.write(" voltage: ");
+    print_int(uart, static_cast<int32_t>(mv));
+    uart.write(" mV (");
+    print_int(uart, static_cast<int32_t>(mv / 1000U));
+    uart.write_char('.');
+    print_padded_u32(uart, mv % 1000U, 3);
+    uart.write(" V)\r\n");
+}
+
 void print_coord_e7(const Uart& uart, int32_t e7) {
     uint32_t u = static_cast<uint32_t>(e7);
     if (e7 < 0) {
@@ -143,6 +155,9 @@ int main(void) {
     bool adc_ok = adc.init();
     uart.write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init failed\r\n");
 
+    bool adc_pa15_ok = adc_pa15.init();
+    uart.write(adc_pa15_ok ? "ADC init OK (PA15 ADC_IN11)\r\n" : "ADC PA15 init failed\r\n");
+
     for (;;) {
         led.toggle();
 
@@ -191,16 +206,23 @@ int main(void) {
         } else {
             uint32_t mv = 0;
             if (adc.read_mv(mv)) {
-                uart.write("adc PB4 voltage: ");
-                print_int(uart, static_cast<int32_t>(mv));
-                uart.write(" mV (");
-                print_int(uart, static_cast<int32_t>(mv / 1000U));
-                uart.write_char('.');
-                print_padded_u32(uart, mv % 1000U, 3);
-                uart.write(" V)\r\n");
+                print_voltage(uart, "PB4", mv);
             } else {
                 uart.write("ADC read error\r\n");
                 adc_ok = false;
+            }
+        }
+
+        if (!adc_pa15_ok) {
+            adc_pa15_ok = adc_pa15.init();
+            uart.write(adc_pa15_ok ? "ADC init OK (PA15 ADC_IN11)\r\n" : "ADC PA15 init retry failed\r\n");
+        } else {
+            uint32_t mv = 0;
+            if (adc_pa15.read_mv(mv)) {
+                print_voltage(uart, "PA15", mv);
+            } else {
+                uart.write("ADC PA15 read error\r\n");
+                adc_pa15_ok = false;
             }
         }
 
