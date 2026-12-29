@@ -41,9 +41,14 @@ void configure_pin(uint8_t pin) {
     GPIO_OTYPER(GPIOB_BASE) |= (1UL << pin); /* open-drain */
     GPIO_PUPDR(GPIOB_BASE) &= ~(3UL << shift); /* no internal pull-up/down; external pull-ups */
 
-    volatile uint32_t& afr = (pin < 8) ? GPIO_AFRL(GPIOB_BASE) : GPIO_AFRH(GPIOB_BASE);
     const uint32_t afr_shift = static_cast<uint32_t>(pin % 8U) * 4U;
-    afr = (afr & ~(0xFUL << afr_shift)) | (I2C1_AF << afr_shift); /* AF4 */
+    if (pin < 8U) {
+        GPIO_AFRL(GPIOB_BASE) = (GPIO_AFRL(GPIOB_BASE) & ~(0xFUL << afr_shift)) |
+                                (I2C1_AF << afr_shift); /* AF4 */
+    } else {
+        GPIO_AFRH(GPIOB_BASE) = (GPIO_AFRH(GPIOB_BASE) & ~(0xFUL << afr_shift)) |
+                                (I2C1_AF << afr_shift); /* AF4 */
+    }
 }
 
 void abort_transfer() {
@@ -79,9 +84,7 @@ bool wait_bus_idle() {
 
 } // namespace
 
-namespace i2c {
-
-void init() {
+void I2c::init() const {
     RCC_AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
     (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */
     RCC_APB1ENR1 |= RCC_APB1ENR1_I2C1EN;
@@ -97,7 +100,7 @@ void init() {
     i2c_reg_write(I2C_CR1_OFFSET, I2C_CR1_PE);
 }
 
-bool probe(uint8_t addr) {
+bool I2c::probe(uint8_t addr) const {
     i2c_reg_write(I2C_ICR_OFFSET, ICR_CLEAR_ALL);
     if (!wait_bus_idle()) {
         return false;
@@ -120,11 +123,11 @@ bool probe(uint8_t addr) {
     return acked;
 }
 
-bool write_reg(uint8_t addr, uint8_t reg, uint8_t value) {
+bool I2c::write_reg(uint8_t addr, uint8_t reg, uint8_t value) const {
     return write_regs(addr, reg, &value, 1);
 }
 
-bool write_regs(uint8_t addr, uint8_t reg, const uint8_t* data, uint32_t len) {
+bool I2c::write_regs(uint8_t addr, uint8_t reg, const uint8_t* data, uint32_t len) const {
     if (len >= 255UL || (len > 0UL && data == nullptr)) {
         return false;
     }
@@ -162,7 +165,7 @@ bool write_regs(uint8_t addr, uint8_t reg, const uint8_t* data, uint32_t len) {
     return ok;
 }
 
-bool read_regs(uint8_t addr, uint8_t reg, uint8_t* data, uint32_t len) {
+bool I2c::read_regs(uint8_t addr, uint8_t reg, uint8_t* data, uint32_t len) const {
     if (len == 0UL) {
         return true;
     }
@@ -222,7 +225,7 @@ bool read_regs(uint8_t addr, uint8_t reg, uint8_t* data, uint32_t len) {
     return true;
 }
 
-bool write(uint8_t addr, const uint8_t* data, uint32_t len) {
+bool I2c::write(uint8_t addr, const uint8_t* data, uint32_t len) const {
     if (len == 0UL || len > 255UL || data == nullptr) {
         return false;
     }
@@ -258,7 +261,7 @@ bool write(uint8_t addr, const uint8_t* data, uint32_t len) {
     return ok;
 }
 
-bool read(uint8_t addr, uint8_t* data, uint32_t len) {
+bool I2c::read(uint8_t addr, uint8_t* data, uint32_t len) const {
     if (len == 0UL || len > 255UL || data == nullptr) {
         return false;
     }
@@ -294,4 +297,3 @@ bool read(uint8_t addr, uint8_t* data, uint32_t len) {
     return true;
 }
 
-} // namespace i2c

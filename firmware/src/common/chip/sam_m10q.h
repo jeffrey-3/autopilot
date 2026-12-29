@@ -24,7 +24,7 @@ struct Sample {
 // Applies RAM-layer UBX-CFG-VALSET (nothing written to BBR/flash) to enable UBX input/output
 // on I2C, output UBX-NAV-PVT at 4 Hz (default measurement rate is 1 Hz), disable NMEA output
 // on I2C, and extend the I2C stream timeout. Waits for UBX-ACK-ACK confirming the config.
-// Requires i2c::init() to have been called. Returns true on success.
+// Requires I2c::init() to have been called. Returns true on success.
 bool init(uint8_t addr = 0x42);
 
 // Waits (up to ~1.2 s) for and decodes the next valid UBX-NAV-PVT message on I2C.

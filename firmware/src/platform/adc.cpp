@@ -6,7 +6,7 @@ namespace {
 
 constexpr uint8_t PB4_PIN = 4;
 
-// ADC common CCR VREFEN is on ADC1 common block; channel 13 is VREFINT.
+// Channel 13 is VREFINT (enabled via ADC common CCR VREFEN).
 constexpr uint8_t VREF_INT_CHANNEL = 13;
 constexpr uint32_t VREF_CAL_MV     = 3300UL;
 constexpr uint32_t ADC_FULL_SCALE  = 4095UL; /* 12-bit full-scale code (ST convention) */
@@ -55,9 +55,9 @@ bool disable_adc() {
 
 } // namespace
 
-namespace adc {
+Adc::Adc(uint8_t channel) : channel_(channel) {}
 
-bool init() {
+bool Adc::init() const {
     RCC_AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
     RCC_APB2ENR |= RCC_APB2ENR_ADCEN;
     volatile uint32_t clock_sync = RCC_AHB2ENR | RCC_APB2ENR;
@@ -120,7 +120,11 @@ bool init() {
     return true;
 }
 
-bool read_raw(uint8_t channel, uint16_t& raw) {
+bool Adc::read_raw(uint16_t& raw) const {
+    return read_channel(channel_, raw);
+}
+
+bool Adc::read_channel(uint8_t channel, uint16_t& raw) const {
     if (channel > 14U) {
         return false;
     }
@@ -165,11 +169,11 @@ bool read_raw(uint8_t channel, uint16_t& raw) {
     return true;
 }
 
-bool read_mv(uint8_t channel, uint32_t& mv) {
+bool Adc::read_mv(uint32_t& mv) const {
     uint16_t vref_raw = 0;
     // Plausible VREFINT window (VDDA ~1.24 V to ~4.95 V) rejects glitches and
     // guarantees vdda_mv * raw stays well inside uint32_t.
-    if (!read_raw(VREF_INT_CHANNEL, vref_raw) || vref_raw < 1000U || vref_raw > 4000U) {
+    if (!read_channel(VREF_INT_CHANNEL, vref_raw) || vref_raw < 1000U || vref_raw > 4000U) {
         return false;
     }
 
@@ -182,12 +186,10 @@ bool read_mv(uint8_t channel, uint32_t& mv) {
     }
 
     uint16_t raw = 0;
-    if (!read_raw(channel, raw)) {
+    if (!read_raw(raw)) {
         return false;
     }
 
     mv = (vdda_mv * static_cast<uint32_t>(raw) + ADC_FULL_SCALE / 2U) / ADC_FULL_SCALE;
     return true;
 }
-
-} // namespace adc

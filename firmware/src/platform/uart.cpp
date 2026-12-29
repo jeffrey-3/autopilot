@@ -25,9 +25,9 @@ void configure_af_pin(uint8_t pin) {
 
 } // namespace
 
-namespace uart {
+Uart::Uart(uint32_t baud_rate) : baud_rate_(baud_rate) {}
 
-void init(uint32_t baud_rate) {
+void Uart::init() const {
     RCC_AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
     (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */
     RCC_APB1ENR1 |= RCC_APB1ENR1_USART2EN;
@@ -39,22 +39,20 @@ void init(uint32_t baud_rate) {
     /* Configure while UE=0: 8N1, oversampling by 16 */
     USART2_CR1 = 0;
     USART2_CR2 = 0;
-    USART2_BRR = (KERNEL_CLOCK_HZ + baud_rate / 2U) / baud_rate;
+    USART2_BRR = (KERNEL_CLOCK_HZ + baud_rate_ / 2U) / baud_rate_;
     USART2_CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
 }
 
-void write_char(char c) {
+void Uart::write_char(char c) const {
     while ((USART2_ISR & USART_ISR_TXE) == 0) {
     }
     USART2_TDR = static_cast<uint8_t>(c);
 }
 
-void write(const char* s) {
+void Uart::write(const char* s) const {
     while (*s != '\0') {
         write_char(*s++);
     }
     while ((USART2_ISR & USART_ISR_TC) == 0) {
     } /* wait until the last byte has left the shift register */
 }
-
-} // namespace uart

@@ -2,20 +2,25 @@
 
 #include <stdint.h>
 
-namespace gpio {
+class Gpio {
+public:
+    /* Values match the GPIO clock-enable bit positions in RCC_AHB2ENR */
+    enum class Port : uint8_t {
+        A = 0,
+        B = 1,
+        C = 2,
+        H = 7,
+    };
 
-/* Values match the GPIO clock-enable bit positions in RCC_AHB2ENR */
-enum class Port : uint8_t {
-    A = 0,
-    B = 1,
-    C = 2,
-    H = 7,
+    Gpio(Port port, uint8_t pin);
+
+    void init_output() const;
+    void set() const;
+    void clear() const;
+    void toggle() const;
+    bool read() const;
+
+private:
+    Port port_;
+    uint8_t pin_;
 };
-
-void init_output(Port port, uint8_t pin);
-void set(Port port, uint8_t pin);
-void clear(Port port, uint8_t pin);
-void toggle(Port port, uint8_t pin);
-bool read(Port port, uint8_t pin);
-
-} // namespace gpio

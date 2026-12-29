@@ -12,11 +12,11 @@ constexpr uint8_t IMU_I2C_ADDR  = 0x69;
 constexpr uint8_t BARO_I2C_ADDR = 0x76;
 constexpr uint8_t GPS_I2C_ADDR  = 0x42;
 
-void print_int(int32_t value) {
+void print_int(const Uart& uart, int32_t value) {
     char buf[12];
     uint32_t u = static_cast<uint32_t>(value);
     if (value < 0) {
-        uart::write_char('-');
+        uart.write_char('-');
         u = 0U - u;
     }
     uint32_t i = sizeof(buf);
@@ -25,13 +25,13 @@ void print_int(int32_t value) {
         u /= 10U;
     } while (u != 0U);
     while (i < sizeof(buf)) {
-        uart::write_char(buf[i++]);
+        uart.write_char(buf[i++]);
     }
 }
 
-void print_fixed2(float value) {
+void print_fixed2(const Uart& uart, float value) {
     if (value < 0.0f) {
-        uart::write_char('-');
+        uart.write_char('-');
         value = -value;
     }
     int32_t whole = static_cast<int32_t>(value);
@@ -40,181 +40,183 @@ void print_fixed2(float value) {
         whole += 1;
         frac -= 100;
     }
-    print_int(whole);
-    uart::write_char('.');
-    uart::write_char(static_cast<char>('0' + frac / 10));
-    uart::write_char(static_cast<char>('0' + frac % 10));
+    print_int(uart, whole);
+    uart.write_char('.');
+    uart.write_char(static_cast<char>('0' + frac / 10));
+    uart.write_char(static_cast<char>('0' + frac % 10));
 }
 
-void print_sample(const icm45686::Sample& s) {
-    uart::write("a(g): ");
-    print_fixed2(s.ax);
-    uart::write(" ");
-    print_fixed2(s.ay);
-    uart::write(" ");
-    print_fixed2(s.az);
-    uart::write("  g(dps): ");
-    print_fixed2(s.gx);
-    uart::write(" ");
-    print_fixed2(s.gy);
-    uart::write(" ");
-    print_fixed2(s.gz);
-    uart::write("  T(C): ");
-    print_fixed2(s.temp_c);
-    uart::write("\r\n");
+void print_sample(const Uart& uart, const icm45686::Sample& s) {
+    uart.write("a(g): ");
+    print_fixed2(uart, s.ax);
+    uart.write(" ");
+    print_fixed2(uart, s.ay);
+    uart.write(" ");
+    print_fixed2(uart, s.az);
+    uart.write("  g(dps): ");
+    print_fixed2(uart, s.gx);
+    uart.write(" ");
+    print_fixed2(uart, s.gy);
+    uart.write(" ");
+    print_fixed2(uart, s.gz);
+    uart.write("  T(C): ");
+    print_fixed2(uart, s.temp_c);
+    uart.write("\r\n");
 }
 
-void print_baro_sample(const ms5611::Sample& s) {
-    uart::write("baro P(hPa): ");
-    print_fixed2(s.pressure_pa * 0.01f);
-    uart::write("  T(C): ");
-    print_fixed2(s.temp_c);
-    uart::write("\r\n");
+void print_baro_sample(const Uart& uart, const ms5611::Sample& s) {
+    uart.write("baro P(hPa): ");
+    print_fixed2(uart, s.pressure_pa * 0.01f);
+    uart.write("  T(C): ");
+    print_fixed2(uart, s.temp_c);
+    uart.write("\r\n");
 }
 
-void print_padded_u32(uint32_t value, uint32_t digits) {
+void print_padded_u32(const Uart& uart, uint32_t value, uint32_t digits) {
     char buf[10];
     for (uint32_t i = 0; i < digits; ++i) {
         buf[digits - 1U - i] = static_cast<char>('0' + (value % 10U));
         value /= 10U;
     }
     for (uint32_t i = 0; i < digits; ++i) {
-        uart::write_char(buf[i]);
+        uart.write_char(buf[i]);
     }
 }
 
-void print_coord_e7(int32_t e7) {
+void print_coord_e7(const Uart& uart, int32_t e7) {
     uint32_t u = static_cast<uint32_t>(e7);
     if (e7 < 0) {
-        uart::write_char('-');
+        uart.write_char('-');
         u = 0U - u;
     }
-    print_int(static_cast<int32_t>(u / 10000000UL));
-    uart::write_char('.');
-    print_padded_u32(u % 10000000UL, 7);
+    print_int(uart, static_cast<int32_t>(u / 10000000UL));
+    uart.write_char('.');
+    print_padded_u32(uart, u % 10000000UL, 7);
 }
 
-void print_gps_sample(const sam_m10q::Sample& s) {
-    uart::write("gps fix:");
-    print_int(s.fix_type);
-    uart::write(" ok:");
-    print_int(s.fix_ok ? 1 : 0);
-    uart::write(" sats:");
-    print_int(s.num_sv);
-    uart::write(" lat:");
-    print_coord_e7(s.lat_e7);
-    uart::write(" lon:");
-    print_coord_e7(s.lon_e7);
-    uart::write(" alt(m):");
-    print_fixed2(s.alt_m);
-    uart::write(" hAcc(m):");
-    print_fixed2(s.h_acc_m);
-    uart::write("\r\n");
+void print_gps_sample(const Uart& uart, const sam_m10q::Sample& s) {
+    uart.write("gps fix:");
+    print_int(uart, s.fix_type);
+    uart.write(" ok:");
+    print_int(uart, s.fix_ok ? 1 : 0);
+    uart.write(" sats:");
+    print_int(uart, s.num_sv);
+    uart.write(" lat:");
+    print_coord_e7(uart, s.lat_e7);
+    uart.write(" lon:");
+    print_coord_e7(uart, s.lon_e7);
+    uart.write(" alt(m):");
+    print_fixed2(uart, s.alt_m);
+    uart.write(" hAcc(m):");
+    print_fixed2(uart, s.h_acc_m);
+    uart.write("\r\n");
 
-    uart::write("gps UTC:");
-    print_padded_u32(s.year, 4);
-    uart::write_char('-');
-    print_padded_u32(s.month, 2);
-    uart::write_char('-');
-    print_padded_u32(s.day, 2);
-    uart::write_char(' ');
-    print_padded_u32(s.hour, 2);
-    uart::write_char(':');
-    print_padded_u32(s.min, 2);
-    uart::write_char(':');
-    print_padded_u32(s.sec, 2);
-    uart::write("  vel N/E/D(m/s):");
-    print_fixed2(s.vel_n);
-    uart::write(" ");
-    print_fixed2(s.vel_e);
-    uart::write(" ");
-    print_fixed2(s.vel_d);
-    uart::write("  head(deg):");
-    print_fixed2(s.head_deg);
-    uart::write("\r\n");
+    uart.write("gps UTC:");
+    print_padded_u32(uart, s.year, 4);
+    uart.write_char('-');
+    print_padded_u32(uart, s.month, 2);
+    uart.write_char('-');
+    print_padded_u32(uart, s.day, 2);
+    uart.write_char(' ');
+    print_padded_u32(uart, s.hour, 2);
+    uart.write_char(':');
+    print_padded_u32(uart, s.min, 2);
+    uart.write_char(':');
+    print_padded_u32(uart, s.sec, 2);
+    uart.write("  vel N/E/D(m/s):");
+    print_fixed2(uart, s.vel_n);
+    uart.write(" ");
+    print_fixed2(uart, s.vel_e);
+    uart.write(" ");
+    print_fixed2(uart, s.vel_d);
+    uart.write("  head(deg):");
+    print_fixed2(uart, s.head_deg);
+    uart.write("\r\n");
 }
 
 } // namespace
 
 int main(void) {
-    constexpr gpio::Port led_port = gpio::Port::B;
-    constexpr uint8_t led_pin = 12;
+    const Gpio led(Gpio::Port::B, 12);
+    const Uart uart(115200);
+    const I2c i2c{};
+    const Adc pb4_adc(Adc::PB4_CHANNEL);
 
-    gpio::init_output(led_port, led_pin);
-    uart::init(115200);
-    i2c::init();
+    led.init_output();
+    uart.init();
+    i2c.init();
 
-    uart::write("hello world\r\n");
+    uart.write("hello world\r\n");
 
     bool imu_ok = icm45686::init(IMU_I2C_ADDR);
-    uart::write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
+    uart.write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
 
     bool baro_ok = ms5611::init(BARO_I2C_ADDR);
-    uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init failed at 0x76\r\n");
+    uart.write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init failed at 0x76\r\n");
 
     bool gps_ok = sam_m10q::init(GPS_I2C_ADDR);
-    uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
+    uart.write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
 
-    bool adc_ok = adc::init();
-    uart::write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init failed\r\n");
+    bool adc_ok = pb4_adc.init();
+    uart.write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init failed\r\n");
 
     for (;;) {
-        gpio::toggle(led_port, led_pin);
+        led.toggle();
 
         if (!imu_ok) {
             imu_ok = icm45686::init(IMU_I2C_ADDR);
-            uart::write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init retry failed\r\n");
+            uart.write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init retry failed\r\n");
         } else {
             icm45686::Sample s;
             if (icm45686::read(s)) {
-                print_sample(s);
+                print_sample(uart, s);
             } else {
-                uart::write("IMU read error\r\n");
+                uart.write("IMU read error\r\n");
                 imu_ok = false;
             }
         }
 
         if (!baro_ok) {
             baro_ok = ms5611::init(BARO_I2C_ADDR);
-            uart::write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init retry failed\r\n");
+            uart.write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init retry failed\r\n");
         } else {
             ms5611::Sample b;
             if (ms5611::read(b)) {
-                print_baro_sample(b);
+                print_baro_sample(uart, b);
             } else {
-                uart::write("MS5611 read error\r\n");
+                uart.write("MS5611 read error\r\n");
                 baro_ok = false;
             }
         }
 
         if (!gps_ok) {
             gps_ok = sam_m10q::init(GPS_I2C_ADDR);
-            uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init retry failed\r\n");
+            uart.write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init retry failed\r\n");
         } else {
             sam_m10q::Sample g;
             if (sam_m10q::read(g)) {
-                print_gps_sample(g);
+                print_gps_sample(uart, g);
             } else {
-                uart::write("SAM-M10Q read error\r\n");
+                uart.write("SAM-M10Q read error\r\n");
                 gps_ok = false;
             }
         }
 
         if (!adc_ok) {
-            adc_ok = adc::init();
-            uart::write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init retry failed\r\n");
+            adc_ok = pb4_adc.init();
+            uart.write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init retry failed\r\n");
         } else {
             uint32_t mv = 0;
-            if (adc::read_mv(adc::PB4_CHANNEL, mv)) {
-                uart::write("adc PB4 voltage: ");
-                print_int(static_cast<int32_t>(mv));
-                uart::write(" mV (");
-                print_int(static_cast<int32_t>(mv / 1000U));
-                uart::write_char('.');
-                print_padded_u32(mv % 1000U, 3);
-                uart::write(" V)\r\n");
+            if (pb4_adc.read_mv(mv)) {
+                uart.write("adc PB4 voltage: ");
+                print_int(uart, static_cast<int32_t>(mv));
+                uart.write(" mV (");
+                print_int(uart, static_cast<int32_t>(mv / 1000U));
+                uart.write_char('.');
+                print_padded_u32(uart, mv % 1000U, 3);
+                uart.write(" V)\r\n");
             } else {
-                uart::write("ADC read error\r\n");
+                uart.write("ADC read error\r\n");
                 adc_ok = false;
             }
         }

@@ -4,49 +4,43 @@
 
 namespace {
 
-uint32_t port_base(gpio::Port port) {
+uint32_t port_base(Gpio::Port port) {
     switch (port) {
-        case gpio::Port::A: return GPIOA_BASE;
-        case gpio::Port::B: return GPIOB_BASE;
-        case gpio::Port::C: return GPIOC_BASE;
-        case gpio::Port::H: return GPIOH_BASE;
+        case Gpio::Port::A: return GPIOA_BASE;
+        case Gpio::Port::B: return GPIOB_BASE;
+        case Gpio::Port::C: return GPIOC_BASE;
+        case Gpio::Port::H: return GPIOH_BASE;
     }
     return GPIOA_BASE;
 }
 
-void enable_clock(gpio::Port port) {
-    RCC_AHB2ENR |= (1UL << static_cast<uint8_t>(port));
-    (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */
-}
-
 } // namespace
 
-namespace gpio {
+Gpio::Gpio(Port port, uint8_t pin) : port_(port), pin_(pin) {}
 
-void init_output(Port port, uint8_t pin) {
-    enable_clock(port);
+void Gpio::init_output() const {
+    RCC_AHB2ENR |= (1UL << static_cast<uint8_t>(port_));
+    (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */
 
-    const uint32_t base = port_base(port);
-    const uint32_t shift = static_cast<uint32_t>(pin) * 2U;
+    const uint32_t base = port_base(port_);
+    const uint32_t shift = static_cast<uint32_t>(pin_) * 2U;
     GPIO_MODER(base) = (GPIO_MODER(base) & ~(3UL << shift)) |
                        (GPIO_MODER_MODE_OUTPUT << shift);
 }
 
-void set(Port port, uint8_t pin) {
-    GPIO_BSRR(port_base(port)) = (1UL << pin);
+void Gpio::set() const {
+    GPIO_BSRR(port_base(port_)) = (1UL << pin_);
 }
 
-void clear(Port port, uint8_t pin) {
-    GPIO_BSRR(port_base(port)) = (1UL << (pin + 16));
+void Gpio::clear() const {
+    GPIO_BSRR(port_base(port_)) = (1UL << (pin_ + 16U));
 }
 
-void toggle(Port port, uint8_t pin) {
-    const uint32_t base = port_base(port);
-    GPIO_ODR(base) ^= (1UL << pin);
+void Gpio::toggle() const {
+    const uint32_t base = port_base(port_);
+    GPIO_ODR(base) ^= (1UL << pin_);
 }
 
-bool read(Port port, uint8_t pin) {
-    return (GPIO_IDR(port_base(port)) & (1UL << pin)) != 0;
+bool Gpio::read() const {
+    return (GPIO_IDR(port_base(port_)) & (1UL << pin_)) != 0;
 }
-
-} // namespace gpio

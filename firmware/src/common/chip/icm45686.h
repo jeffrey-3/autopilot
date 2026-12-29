@@ -12,7 +12,7 @@ struct Sample {
 
 // Soft-resets and configures the sensor at 7-bit I2C address `addr` (0x69).
 // Enables accelerometer (±16 g, 200 Hz) and gyroscope (±2000 deg/s, 200 Hz) in low-noise mode.
-// Requires i2c::init() to have been called. Returns true on success.
+// Requires I2c::init() to have been called. Returns true on success.
 bool init(uint8_t addr = 0x69);
 
 // Reads accelerometer, gyroscope, and temperature from sensor data registers.
