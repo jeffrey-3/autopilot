@@ -26,6 +26,16 @@ void Gpio::init_output() const {
                        (GPIO_MODER_MODE_OUTPUT << shift);
 }
 
+void Gpio::init_input() const {
+    RCC_AHB2ENR |= (1UL << static_cast<uint8_t>(port_));
+    (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */
+
+    const uint32_t base = port_base(port_);
+    const uint32_t shift = static_cast<uint32_t>(pin_) * 2U;
+    GPIO_MODER(base) &= ~(3UL << shift);
+    GPIO_PUPDR(base) &= ~(3UL << shift);
+}
+
 void Gpio::set() const {
     GPIO_BSRR(port_base(port_)) = (1UL << pin_);
 }

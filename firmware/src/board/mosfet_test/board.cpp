@@ -1,11 +1,11 @@
 #include "board/mosfet_test/board.h"
 
-const Pwm pwm_hs_a(Pwm::Timer::TIM16, 1, Gpio::Port::B, 6, MOTOR_PWM_HZ, true);
-const Pwm pwm_ls_a(Pwm::Timer::TIM16, 1, Gpio::Port::A, 6, MOTOR_PWM_HZ);
-const Pwm pwm_hs_b(Pwm::Timer::TIM2, 2, Gpio::Port::A, 1, MOTOR_PWM_HZ);
-const Pwm pwm_ls_b(Pwm::Timer::TIM2, 1, Gpio::Port::A, 5, MOTOR_PWM_HZ);
-const Pwm pwm_hs_c(Pwm::Timer::TIM1, 4, Gpio::Port::A, 11, MOTOR_PWM_HZ);
-const Pwm pwm_ls_c(Pwm::Timer::TIM1, 1, Gpio::Port::A, 8, MOTOR_PWM_HZ);
+const Gpio gate_hs_a(Gpio::Port::B, 6);
+const Gpio gate_ls_a(Gpio::Port::A, 6);
+const Gpio gate_hs_b(Gpio::Port::A, 1);
+const Gpio gate_ls_b(Gpio::Port::A, 5);
+const Gpio gate_hs_c(Gpio::Port::A, 11);
+const Gpio gate_ls_c(Gpio::Port::A, 8);
 
 const Gpio led(Gpio::Port::B, 12);
 const Uart uart(Uart::Peripheral::USART2, Gpio::Port::A, 2, Gpio::Port::A, 3, 115200);
@@ -15,19 +15,18 @@ bool board_init() {
 
     bool ok = uart.init();
 
-    // Disable each output immediately after its PWM starts so the gate driver
-    // inputs stay off (and the shared TIM16 CCR1 cannot glitch the other pin).
-    ok = pwm_hs_a.init() && ok;
-    (void)pwm_hs_a.set_enabled(false);
-    ok = pwm_ls_a.init() && ok;
-    (void)pwm_ls_a.set_enabled(false);
-    ok = pwm_hs_b.init() && ok;
-    (void)pwm_hs_b.set_enabled(false);
-    ok = pwm_ls_b.init() && ok;
-    (void)pwm_ls_b.set_enabled(false);
-    ok = pwm_hs_c.init() && ok;
-    (void)pwm_hs_c.set_enabled(false);
-    ok = pwm_ls_c.init() && ok;
-    (void)pwm_ls_c.set_enabled(false);
+    gate_hs_a.init_output();
+    gate_ls_a.init_output();
+    gate_hs_b.init_output();
+    gate_ls_b.init_output();
+    gate_hs_c.init_output();
+    gate_ls_c.init_output();
+
+    gate_hs_a.clear();
+    gate_ls_a.clear();
+    gate_hs_b.clear();
+    gate_ls_b.clear();
+    gate_hs_c.clear();
+    gate_ls_c.clear();
     return ok;
 }

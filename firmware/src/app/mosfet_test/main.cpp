@@ -21,48 +21,49 @@ void delay_ms(uint32_t ms) {
     }
 }
 
-// Break-before-make: turn every gate-driver input off and let it settle.
+// Break-before-make: drive every gate-driver input low and let it settle.
 void all_off() {
-    (void)pwm_hs_a.set_enabled(false);
-    (void)pwm_ls_a.set_enabled(false);
-    (void)pwm_hs_b.set_enabled(false);
-    (void)pwm_ls_b.set_enabled(false);
-    (void)pwm_hs_c.set_enabled(false);
-    (void)pwm_ls_c.set_enabled(false);
+    gate_hs_a.init_output();
+    gate_ls_a.init_output();
+    gate_hs_b.init_output();
+    gate_ls_b.init_output();
+    gate_hs_c.init_output();
+    gate_ls_c.init_output();
+    gate_hs_a.clear();
+    gate_ls_a.clear();
+    gate_hs_b.clear();
+    gate_ls_b.clear();
+    gate_hs_c.clear();
+    gate_ls_c.clear();
     __asm volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop\nnop" :::);
 }
 
-// Turns all three high-side switches on at 100 % duty; low sides off.
+// Turns all three high-side inputs on; low-side inputs are driven low.
 void set_all_high() {
     all_off();
-    (void)pwm_hs_a.set_duty(1000U);
-    (void)pwm_hs_b.set_duty(1000U);
-    (void)pwm_hs_c.set_duty(1000U);
-    (void)pwm_hs_a.update_now();
-    (void)pwm_hs_b.update_now();
-    (void)pwm_hs_c.update_now();
-    (void)pwm_hs_a.set_enabled(true);
-    (void)pwm_hs_b.set_enabled(true);
-    (void)pwm_hs_c.set_enabled(true);
+    gate_hs_a.set();
+    gate_hs_b.set();
+    gate_hs_c.set();
 }
 
-// Turns all three low-side switches on at 100 % duty; high sides off.
+// Turns all three low-side inputs on; high-side inputs are driven low.
 void set_all_low() {
     all_off();
-    (void)pwm_ls_a.set_duty(1000U);
-    (void)pwm_ls_b.set_duty(1000U);
-    (void)pwm_ls_c.set_duty(1000U);
-    (void)pwm_ls_a.update_now();
-    (void)pwm_ls_b.update_now();
-    (void)pwm_ls_c.update_now();
-    (void)pwm_ls_a.set_enabled(true);
-    (void)pwm_ls_b.set_enabled(true);
-    (void)pwm_ls_c.set_enabled(true);
+    gate_ls_a.set();
+    gate_ls_b.set();
+    gate_ls_c.set();
 }
 
-// All six outputs off; every phase is floating.
+// All six inputs are high-impedance; every phase is floating.
 void set_all_float() {
     all_off();
+    gate_hs_a.init_input();
+    gate_ls_a.init_input();
+    gate_hs_b.init_input();
+    gate_ls_b.init_input();
+    gate_hs_c.init_input();
+    gate_ls_c.init_input();
+    __asm volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop\nnop" :::);
 }
 
 void write_state(const char* state) {
@@ -84,7 +85,7 @@ int main(void) {
     SYST_CVR = 0;
     SYST_CSR = SYST_CSR_ENABLE | SYST_CSR_CLKSOURCE;
 
-    uart.write("mosfet_test: all A/B/C high, float, low, 5 s each\r\n");
+    uart.write("mosfet_test: GPIO all A/B/C high, float, low, 5 s each\r\n");
 
     for (;;) {
         set_all_high();

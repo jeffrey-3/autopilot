@@ -15,6 +15,8 @@ public:
     constexpr Gpio(Port port, uint8_t pin) : port_(port), pin_(pin) {}
 
     void init_output() const;
+    /* Configures the pin as a high-impedance input with no pull resistor. */
+    void init_input() const;
     void set() const;
     void clear() const;
     void toggle() const;
