@@ -15,9 +15,13 @@
 #define GPIOB_BASE         (AHB2PERIPH_BASE + 0x0400UL)
 #define GPIOC_BASE         (AHB2PERIPH_BASE + 0x0800UL)
 #define GPIOH_BASE         (AHB2PERIPH_BASE + 0x1C00UL)
+#define TIM2_BASE          (APB1PERIPH_BASE + 0x0000UL)
 #define I2C1_BASE          (APB1PERIPH_BASE + 0x5400UL)
 #define USART2_BASE        (APB1PERIPH_BASE + 0x4400UL)
 #define LPUART1_BASE       (APB1PERIPH_BASE + 0x8000UL)
+#define TIM1_BASE          (APB2PERIPH_BASE + 0x2C00UL)
+#define TIM16_BASE         (APB2PERIPH_BASE + 0x4400UL)
+#define TIM17_BASE         (APB2PERIPH_BASE + 0x4800UL)
 #define USART1_BASE        (APB2PERIPH_BASE + 0x3800UL)
 #define ADC1_BASE          (APB2PERIPH_BASE + 0x2400UL)
 #define ADC1_COMMON_BASE   (ADC1_BASE + 0x308UL)
@@ -50,6 +54,7 @@
 #define RCC_AHB2ENR_GPIOCEN   (1UL << 2)
 #define RCC_AHB2ENR_GPIOHEN   (1UL << 7)
 
+#define RCC_APB1ENR1_TIM2EN   (1UL << 0)
 #define RCC_APB1ENR1_USART2EN (1UL << 17)
 #define RCC_APB1ENR1_I2C1EN   (1UL << 21)
 
@@ -57,6 +62,9 @@
 
 #define RCC_APB2ENR_USART1EN  (1UL << 14)
 #define RCC_APB2ENR_ADCEN     (1UL << 9)
+#define RCC_APB2ENR_TIM1EN    (1UL << 11)
+#define RCC_APB2ENR_TIM16EN   (1UL << 17)
+#define RCC_APB2ENR_TIM17EN   (1UL << 18)
 
 /* RCC_CCIPR kernel clock mux fields (00 = PCLK for USART1/USART2/LPUART1) */
 #define RCC_CCIPR_USART1SEL_Pos   (0U)
@@ -208,6 +216,36 @@
 #define LPUART1_BRR           REG32(LPUART1_BASE + USART_BRR_OFFSET)
 #define LPUART1_ISR           REG32(LPUART1_BASE + USART_ISR_OFFSET)
 #define LPUART1_TDR           REG32(LPUART1_BASE + USART_TDR_OFFSET)
+
+/* -------------------------------------------------------------------------- */
+/* TIM1 / TIM2 / TIM16 / TIM17                                                 */
+/* -------------------------------------------------------------------------- */
+#define TIM_CR1_OFFSET        (0x00UL)
+#define TIM_EGR_OFFSET        (0x14UL)
+#define TIM_CCMR1_OFFSET      (0x18UL)
+#define TIM_CCMR2_OFFSET      (0x1CUL)
+#define TIM_CCER_OFFSET       (0x20UL)
+#define TIM_PSC_OFFSET        (0x28UL)
+#define TIM_ARR_OFFSET        (0x2CUL)
+#define TIM_CCR1_OFFSET       (0x34UL)
+#define TIM_BDTR_OFFSET       (0x44UL)
+
+#define TIM_CR1_CEN           (1UL << 0)
+#define TIM_CR1_ARPE          (1UL << 7)
+#define TIM_EGR_UG            (1UL << 0)
+#define TIM_BDTR_MOE          (1UL << 15)
+
+#define TIM_OCM_PWM1          (6UL << 0) /* OCxM = 110: PWM mode 1, high while CNT < CCR */
+
+#define TIM_CR1(base)         REG32((base) + TIM_CR1_OFFSET)
+#define TIM_EGR(base)         REG32((base) + TIM_EGR_OFFSET)
+#define TIM_CCMR1(base)       REG32((base) + TIM_CCMR1_OFFSET)
+#define TIM_CCMR2(base)       REG32((base) + TIM_CCMR2_OFFSET)
+#define TIM_CCER(base)        REG32((base) + TIM_CCER_OFFSET)
+#define TIM_PSC(base)         REG32((base) + TIM_PSC_OFFSET)
+#define TIM_ARR(base)         REG32((base) + TIM_ARR_OFFSET)
+#define TIM_CCR(base, ch)     REG32((base) + TIM_CCR1_OFFSET + 4UL * ((ch) - 1U))
+#define TIM_BDTR(base)        REG32((base) + TIM_BDTR_OFFSET)
 
 /* -------------------------------------------------------------------------- */
 /* ADC1 (STM32WL ADC, STM32G0/L0-style CHSELR register map)                   */

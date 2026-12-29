@@ -226,6 +226,8 @@ int main(void) {
             }
         }
 
+        uart.write("\r\n");
+
         for (volatile uint32_t i = 0; i < 200000; ++i) {
             __asm volatile("nop");
         }
