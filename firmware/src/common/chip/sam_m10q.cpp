@@ -4,7 +4,7 @@
 
 namespace {
 
-I2c g_i2c;
+const I2c* g_i2c = nullptr;
 
 // DDC (I2C) registers (SAM-M10Q Integration Manual UBX-22020019 section 3.2.2)
 constexpr uint8_t REG_BYTES_AVAILABLE_MSB = 0xFD; /* 0xFD = MSB, 0xFE = LSB of bytes available */
@@ -250,7 +250,7 @@ void feed_byte(uint8_t b) {
 // Returns false only on I2C communication error (zero bytes available is not an error).
 bool service_i2c() {
     uint8_t hdr[2];
-    if (!g_i2c.read_regs(g_addr, REG_BYTES_AVAILABLE_MSB, hdr, sizeof(hdr))) {
+    if (!g_i2c->read_regs(g_addr, REG_BYTES_AVAILABLE_MSB, hdr, sizeof(hdr))) {
         return false;
     }
     uint32_t avail = (static_cast<uint32_t>(hdr[0]) << 8) | hdr[1];
@@ -261,7 +261,7 @@ bool service_i2c() {
 
     uint8_t buf[MAX_CHUNK_READ];
     uint32_t chunk = (avail > sizeof(buf)) ? sizeof(buf) : avail;
-    if (!g_i2c.read(g_addr, buf, chunk)) {
+    if (!g_i2c->read(g_addr, buf, chunk)) {
         return false;
     }
     for (uint32_t i = 0; i < chunk; ++i) {
@@ -278,7 +278,8 @@ bool valset_ack_done() {
 
 namespace sam_m10q {
 
-bool init(uint8_t addr) {
+bool init(const I2c& i2c, uint8_t addr) {
+    g_i2c = &i2c;
     g_addr = addr & 0x7FU;
     g_inited = false;
     g_pvt_new = false;
@@ -301,7 +302,7 @@ bool init(uint8_t addr) {
     /* Write raw UBX bytes (>= 2 bytes per I2C transaction, STOP at end; no register byte). */
     for (uint32_t attempt = 0; attempt < 3UL; ++attempt) {
         g_ack_state = 0;
-        if (g_i2c.write(g_addr, frame, frame_len)) {
+        if (g_i2c->write(g_addr, frame, frame_len)) {
             for (uint32_t t = 0; t < 120UL; ++t) { /* spec guarantees UBX-ACK-ACK within 1 s; allow ~1.2 s */
                 if (valset_ack_done()) {
                     break;

@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+class I2c;
+
 namespace sam_m10q {
 
 struct Sample {
@@ -24,8 +26,8 @@ struct Sample {
 // Applies RAM-layer UBX-CFG-VALSET (nothing written to BBR/flash) to enable UBX input/output
 // on I2C, output UBX-NAV-PVT at 4 Hz (default measurement rate is 1 Hz), disable NMEA output
 // on I2C, and extend the I2C stream timeout. Waits for UBX-ACK-ACK confirming the config.
-// Requires I2c::init() to have been called. Returns true on success.
-bool init(uint8_t addr = 0x42);
+// Requires `i2c` to be initialized. Returns true on success.
+bool init(const I2c& i2c, uint8_t addr = 0x42);
 
 // Waits (up to ~1.2 s) for and decodes the next valid UBX-NAV-PVT message on I2C.
 // UBX-NAV-PVT is produced every navigation epoch even without a satellite fix

@@ -34,20 +34,42 @@ uint32_t cr2_sadd(uint8_t addr) {
     return static_cast<uint32_t>(addr & 0x7FU) << 1;
 }
 
-void configure_pin(uint8_t pin) {
+uint32_t port_base(Gpio::Port port) {
+    switch (port) {
+        case Gpio::Port::A: return GPIOA_BASE;
+        case Gpio::Port::B: return GPIOB_BASE;
+        case Gpio::Port::C: return GPIOC_BASE;
+        case Gpio::Port::H: return GPIOH_BASE;
+    }
+    return 0U;
+}
+
+bool is_sda_pin(Gpio::Port port, uint8_t pin) {
+    return (port == Gpio::Port::A && pin == 10U) ||
+           (port == Gpio::Port::B && pin == 7U);
+}
+
+bool is_scl_pin(Gpio::Port port, uint8_t pin) {
+    return (port == Gpio::Port::A && pin == 9U) ||
+           (port == Gpio::Port::B && pin == 6U) ||
+           (port == Gpio::Port::B && pin == 8U);
+}
+
+void configure_pin(Gpio::Port port, uint8_t pin) {
+    const uint32_t base = port_base(port);
     const uint32_t shift = static_cast<uint32_t>(pin) * 2U;
-    GPIO_MODER(GPIOB_BASE) = (GPIO_MODER(GPIOB_BASE) & ~(3UL << shift)) |
-                             (GPIO_MODER_MODE_AF << shift);
-    GPIO_OTYPER(GPIOB_BASE) |= (1UL << pin); /* open-drain */
-    GPIO_PUPDR(GPIOB_BASE) &= ~(3UL << shift); /* no internal pull-up/down; external pull-ups */
+    GPIO_MODER(base) = (GPIO_MODER(base) & ~(3UL << shift)) |
+                       (GPIO_MODER_MODE_AF << shift);
+    GPIO_OTYPER(base) |= (1UL << pin); /* open-drain */
+    GPIO_PUPDR(base) &= ~(3UL << shift); /* no internal pull-up/down; external pull-ups */
 
     const uint32_t afr_shift = static_cast<uint32_t>(pin % 8U) * 4U;
     if (pin < 8U) {
-        GPIO_AFRL(GPIOB_BASE) = (GPIO_AFRL(GPIOB_BASE) & ~(0xFUL << afr_shift)) |
-                                (I2C1_AF << afr_shift); /* AF4 */
+        GPIO_AFRL(base) = (GPIO_AFRL(base) & ~(0xFUL << afr_shift)) |
+                          (I2C1_AF << afr_shift); /* AF4 */
     } else {
-        GPIO_AFRH(GPIOB_BASE) = (GPIO_AFRH(GPIOB_BASE) & ~(0xFUL << afr_shift)) |
-                                (I2C1_AF << afr_shift); /* AF4 */
+        GPIO_AFRH(base) = (GPIO_AFRH(base) & ~(0xFUL << afr_shift)) |
+                          (I2C1_AF << afr_shift); /* AF4 */
     }
 }
 
@@ -84,20 +106,31 @@ bool wait_bus_idle() {
 
 } // namespace
 
-void I2c::init() const {
-    RCC_AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
+bool I2c::init() const {
+    if (port_base(sda_port_) == 0U || port_base(scl_port_) == 0U) {
+        return false;
+    }
+    if (!is_sda_pin(sda_port_, sda_pin_) || !is_scl_pin(scl_port_, scl_pin_)) {
+        return false;
+    }
+
+    RCC_AHB2ENR |= (1UL << static_cast<uint32_t>(sda_port_));
+    if (scl_port_ != sda_port_) {
+        RCC_AHB2ENR |= (1UL << static_cast<uint32_t>(scl_port_));
+    }
     (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */
     RCC_APB1ENR1 |= RCC_APB1ENR1_I2C1EN;
     (void)RCC_APB1ENR1;
 
-    configure_pin(7); /* PB7: I2C1_SDA */
-    configure_pin(8); /* PB8: I2C1_SCL */
+    configure_pin(sda_port_, sda_pin_);
+    configure_pin(scl_port_, scl_pin_);
 
     i2c_reg_write(I2C_CR1_OFFSET, 0); /* PE must be 0 while writing TIMINGR */
     i2c_reg_write(I2C_CR2_OFFSET, 0);
     i2c_reg_write(I2C_TIMINGR_OFFSET, TIMING_100KHZ);
     i2c_reg_write(I2C_ICR_OFFSET, ICR_CLEAR_ALL);
     i2c_reg_write(I2C_CR1_OFFSET, I2C_CR1_PE);
+    return true;
 }
 
 bool I2c::probe(uint8_t addr) const {

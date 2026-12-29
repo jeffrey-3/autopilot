@@ -4,7 +4,7 @@
 
 namespace {
 
-I2c g_i2c;
+const I2c* g_i2c = nullptr;
 
 // Datasheet DS MS5611-01BA03 command bytes (Figure 4)
 constexpr uint8_t CMD_RESET           = 0x1E;
@@ -58,12 +58,12 @@ uint8_t prom_crc4(uint16_t* prom) {
 // read-only START to clock out 16 bits MSB-first (not a repeated START).
 bool read_prom_word(uint8_t index, uint16_t& out) {
     uint8_t cmd = static_cast<uint8_t>(CMD_PROM_READ_BASE + index * 2U);
-    if (!g_i2c.write(g_addr, &cmd, 1)) {
+    if (!g_i2c->write(g_addr, &cmd, 1)) {
         return false;
     }
 
     uint8_t buf[2];
-    if (!g_i2c.read(g_addr, buf, 2)) {
+    if (!g_i2c->read(g_addr, buf, 2)) {
         return false;
     }
 
@@ -75,7 +75,7 @@ bool read_prom_word(uint8_t index, uint16_t& out) {
 // ADC read command (0x00) + STOP, then a fresh read-only START for 24 bits MSB-first.
 bool read_adc(uint8_t convert_cmd, uint32_t& out) {
     uint8_t cmd = convert_cmd;
-    if (!g_i2c.write(g_addr, &cmd, 1)) {
+    if (!g_i2c->write(g_addr, &cmd, 1)) {
         return false;
     }
 
@@ -83,12 +83,12 @@ bool read_adc(uint8_t convert_cmd, uint32_t& out) {
     delay_ms(10);
 
     cmd = CMD_ADC_READ;
-    if (!g_i2c.write(g_addr, &cmd, 1)) {
+    if (!g_i2c->write(g_addr, &cmd, 1)) {
         return false;
     }
 
     uint8_t buf[3];
-    if (!g_i2c.read(g_addr, buf, 3)) {
+    if (!g_i2c->read(g_addr, buf, 3)) {
         return false;
     }
 
@@ -104,7 +104,8 @@ bool read_adc(uint8_t convert_cmd, uint32_t& out) {
 
 namespace ms5611 {
 
-bool init(uint8_t addr) {
+bool init(const I2c& i2c, uint8_t addr) {
+    g_i2c = &i2c;
     g_addr = addr & 0x7FU;
     g_cal_valid = false;
 
@@ -113,7 +114,7 @@ bool init(uint8_t addr) {
     bool reset_ok = false;
     uint8_t cmd = CMD_RESET;
     for (uint32_t attempt = 0; attempt < 5UL; ++attempt) {
-        if (g_i2c.write(g_addr, &cmd, 1)) {
+        if (g_i2c->write(g_addr, &cmd, 1)) {
             reset_ok = true;
             break;
         }

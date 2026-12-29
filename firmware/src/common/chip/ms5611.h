@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+class I2c;
+
 namespace ms5611 {
 
 struct Sample {
@@ -12,8 +14,8 @@ struct Sample {
 // Resets and initializes an MS5611-01BA03-50 at 7-bit I2C address `addr`.
 // Address is 0x76 when CSB is tied high, 0x77 when CSB is tied low (and PS high for I2C).
 // Reads the 8 PROM words and verifies the factory CRC-4 before marking init successful.
-// Requires I2c::init() to have been called. Returns true on success.
-bool init(uint8_t addr = 0x76);
+// Requires `i2c` to be initialized. Returns true on success.
+bool init(const I2c& i2c, uint8_t addr = 0x76);
 
 // Performs one blocking pressure (D1) and temperature (D2) conversion at OSR 4096
 // (~22 ms total) and computes compensated pressure (Pa) and temperature (°C).

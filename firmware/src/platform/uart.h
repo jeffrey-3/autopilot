@@ -12,19 +12,6 @@ public:
         LPUART1,
     };
 
-    // USART2 on PA2 (TX) / PA3 (RX) (the default board serial port).
-    constexpr explicit Uart(uint32_t baud_rate = 115200) : Uart(Peripheral::USART2, baud_rate) {}
-
-    // Uses the default TX/RX pins for `peripheral`:
-    //   USART1 -> PA9 / PA10, USART2 -> PA2 / PA3, LPUART1 -> PA2 / PA3.
-    constexpr Uart(Peripheral peripheral, uint32_t baud_rate = 115200)
-        : peripheral_(peripheral),
-          tx_port_(Gpio::Port::A),
-          tx_pin_(peripheral == Peripheral::USART1 ? 9U : 2U),
-          rx_port_(Gpio::Port::A),
-          rx_pin_(peripheral == Peripheral::USART1 ? 10U : 3U),
-          baud_rate_(baud_rate) {}
-
     // Explicit TX/RX pins. Valid combinations on STM32WLE5CCU:
     //   USART1:  TX PA9 or PB6,  RX PA10 or PB7 (AF7)
     //   USART2:  TX PA2,         RX PA3         (AF7)
