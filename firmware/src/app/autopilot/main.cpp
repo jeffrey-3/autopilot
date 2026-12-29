@@ -43,7 +43,7 @@ void print_fixed2(const Uart& uart, float value) {
     uart.write_char(static_cast<char>('0' + frac % 10));
 }
 
-void print_sample(const Uart& uart, const icm45686::Sample& s) {
+void print_sample(const Uart& uart, const Icm45686::Sample& s) {
     uart.write("a(g): ");
     print_fixed2(uart, s.ax);
     uart.write(" ");
@@ -61,7 +61,7 @@ void print_sample(const Uart& uart, const icm45686::Sample& s) {
     uart.write("\r\n");
 }
 
-void print_baro_sample(const Uart& uart, const ms5611::Sample& s) {
+void print_baro_sample(const Uart& uart, const Ms5611::Sample& s) {
     uart.write("baro P(hPa): ");
     print_fixed2(uart, s.pressure_pa * 0.01f);
     uart.write("  T(C): ");
@@ -91,7 +91,7 @@ void print_coord_e7(const Uart& uart, int32_t e7) {
     print_padded_u32(uart, u % 10000000UL, 7);
 }
 
-void print_gps_sample(const Uart& uart, const sam_m10q::Sample& s) {
+void print_gps_sample(const Uart& uart, const SamM10q::Sample& s) {
     uart.write("gps fix:");
     print_int(uart, s.fix_type);
     uart.write(" ok:");
@@ -138,13 +138,17 @@ int main(void) {
 
     uart.write("hello world\r\n");
 
-    bool imu_ok = icm45686::init(i2c, IMU_I2C_ADDR);
+    Icm45686 imu(i2c, IMU_I2C_ADDR);
+    Ms5611 baro(i2c, BARO_I2C_ADDR);
+    SamM10q gps(i2c, GPS_I2C_ADDR);
+
+    bool imu_ok = imu.init();
     uart.write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
 
-    bool baro_ok = ms5611::init(i2c, BARO_I2C_ADDR);
+    bool baro_ok = baro.init();
     uart.write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init failed at 0x76\r\n");
 
-    bool gps_ok = sam_m10q::init(i2c, GPS_I2C_ADDR);
+    bool gps_ok = gps.init();
     uart.write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
 
     bool adc_ok = adc.init();
@@ -154,11 +158,11 @@ int main(void) {
         led.toggle();
 
         if (!imu_ok) {
-            imu_ok = icm45686::init(i2c, IMU_I2C_ADDR);
+            imu_ok = imu.init();
             uart.write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init retry failed\r\n");
         } else {
-            icm45686::Sample s;
-            if (icm45686::read(s)) {
+            Icm45686::Sample s;
+            if (imu.read(s)) {
                 print_sample(uart, s);
             } else {
                 uart.write("IMU read error\r\n");
@@ -167,11 +171,11 @@ int main(void) {
         }
 
         if (!baro_ok) {
-            baro_ok = ms5611::init(i2c, BARO_I2C_ADDR);
+            baro_ok = baro.init();
             uart.write(baro_ok ? "MS5611 init OK at 0x76\r\n" : "MS5611 init retry failed\r\n");
         } else {
-            ms5611::Sample b;
-            if (ms5611::read(b)) {
+            Ms5611::Sample b;
+            if (baro.read(b)) {
                 print_baro_sample(uart, b);
             } else {
                 uart.write("MS5611 read error\r\n");
@@ -180,11 +184,11 @@ int main(void) {
         }
 
         if (!gps_ok) {
-            gps_ok = sam_m10q::init(i2c, GPS_I2C_ADDR);
+            gps_ok = gps.init();
             uart.write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init retry failed\r\n");
         } else {
-            sam_m10q::Sample g;
-            if (sam_m10q::read(g)) {
+            SamM10q::Sample g;
+            if (gps.read(g)) {
                 print_gps_sample(uart, g);
             } else {
                 uart.write("SAM-M10Q read error\r\n");

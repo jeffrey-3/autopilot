@@ -4,8 +4,6 @@
 
 namespace {
 
-const I2c* g_i2c = nullptr;
-
 // Datasheet DS MS5611-01BA03 command bytes (Figure 4)
 constexpr uint8_t CMD_RESET           = 0x1E;
 constexpr uint8_t CMD_ADC_READ         = 0x00;
@@ -14,10 +12,6 @@ constexpr uint8_t CMD_CONVERT_D2_OSR4096 = 0x58; /* temperature, OSR = 4096 */
 constexpr uint8_t CMD_PROM_READ_BASE    = 0xA0; /* + 2 * word_index (0..7) */
 
 constexpr uint32_t PROM_WORDS = 8;
-
-uint8_t g_addr = 0x76;
-uint16_t g_c[PROM_WORDS] = {}; /* C1..C6 stored at g_c[1]..g_c[6] */
-bool g_cal_valid = false;
 
 // Coarse busy-wait calibrated for the 4 MHz MSI core clock (~1.1 us per requested us).
 void delay_us(uint32_t us) {
@@ -54,16 +48,18 @@ uint8_t prom_crc4(uint16_t* prom) {
     return static_cast<uint8_t>((n_rem >> 12) & 0x0FU);
 }
 
+} // namespace
+
 // Datasheet Figures 11 & 12: STOP after the PROM command byte, then a fresh
 // read-only START to clock out 16 bits MSB-first (not a repeated START).
-bool read_prom_word(uint8_t index, uint16_t& out) {
+bool Ms5611::read_prom_word(uint8_t index, uint16_t& out) const {
     uint8_t cmd = static_cast<uint8_t>(CMD_PROM_READ_BASE + index * 2U);
-    if (!g_i2c->write(g_addr, &cmd, 1)) {
+    if (!i2c_.write(addr_, &cmd, 1)) {
         return false;
     }
 
     uint8_t buf[2];
-    if (!g_i2c->read(g_addr, buf, 2)) {
+    if (!i2c_.read(addr_, buf, 2)) {
         return false;
     }
 
@@ -73,9 +69,9 @@ bool read_prom_word(uint8_t index, uint16_t& out) {
 
 // Datasheet Figures 13, 14 & 15: conversion command + STOP, wait conversion time,
 // ADC read command (0x00) + STOP, then a fresh read-only START for 24 bits MSB-first.
-bool read_adc(uint8_t convert_cmd, uint32_t& out) {
+bool Ms5611::read_adc(uint8_t convert_cmd, uint32_t& out) const {
     uint8_t cmd = convert_cmd;
-    if (!g_i2c->write(g_addr, &cmd, 1)) {
+    if (!i2c_.write(addr_, &cmd, 1)) {
         return false;
     }
 
@@ -83,12 +79,12 @@ bool read_adc(uint8_t convert_cmd, uint32_t& out) {
     delay_ms(10);
 
     cmd = CMD_ADC_READ;
-    if (!g_i2c->write(g_addr, &cmd, 1)) {
+    if (!i2c_.write(addr_, &cmd, 1)) {
         return false;
     }
 
     uint8_t buf[3];
-    if (!g_i2c->read(g_addr, buf, 3)) {
+    if (!i2c_.read(addr_, buf, 3)) {
         return false;
     }
 
@@ -100,21 +96,15 @@ bool read_adc(uint8_t convert_cmd, uint32_t& out) {
     return out != 0UL;
 }
 
-} // namespace
-
-namespace ms5611 {
-
-bool init(const I2c& i2c, uint8_t addr) {
-    g_i2c = &i2c;
-    g_addr = addr & 0x7FU;
-    g_cal_valid = false;
+bool Ms5611::init() {
+    cal_valid_ = false;
 
     delay_ms(5); /* power-on settle before first I2C access */
 
     bool reset_ok = false;
     uint8_t cmd = CMD_RESET;
     for (uint32_t attempt = 0; attempt < 5UL; ++attempt) {
-        if (g_i2c->write(g_addr, &cmd, 1)) {
+        if (i2c_.write(addr_, &cmd, 1)) {
             reset_ok = true;
             break;
         }
@@ -153,14 +143,14 @@ bool init(const I2c& i2c, uint8_t addr) {
     }
 
     for (uint8_t i = 1; i <= 6U; ++i) {
-        g_c[i] = prom[i];
+        c_[i] = prom[i];
     }
-    g_cal_valid = true;
+    cal_valid_ = true;
     return true;
 }
 
-bool read(Sample& out) {
-    if (!g_cal_valid) {
+bool Ms5611::read(Sample& out) const {
+    if (!cal_valid_) {
         return false;
     }
 
@@ -172,10 +162,10 @@ bool read(Sample& out) {
 
     /* Datasheet Figure 2 (page 8) + Figure 3 (page 9) MS5611 compensation.
        TEMP is kept in 0.01 °C units and pressure in 0.01 mbar (= Pa). */
-    const float dT = static_cast<float>(static_cast<int32_t>(d2) - (static_cast<int32_t>(g_c[5]) << 8));
-    float temp = 2000.0f + (dT * static_cast<float>(g_c[6])) / 8388608.0f; /* dT * C6 / 2^23 */
-    float off  = static_cast<float>(g_c[2]) * 65536.0f + (static_cast<float>(g_c[4]) * dT) / 128.0f; /* C2*2^16 + C4*dT/2^7 */
-    float sens = static_cast<float>(g_c[1]) * 32768.0f + (static_cast<float>(g_c[3]) * dT) / 256.0f; /* C1*2^15 + C3*dT/2^8 */
+    const float dT = static_cast<float>(static_cast<int32_t>(d2) - (static_cast<int32_t>(c_[5]) << 8));
+    float temp = 2000.0f + (dT * static_cast<float>(c_[6])) / 8388608.0f; /* dT * C6 / 2^23 */
+    float off  = static_cast<float>(c_[2]) * 65536.0f + (static_cast<float>(c_[4]) * dT) / 128.0f; /* C2*2^16 + C4*dT/2^7 */
+    float sens = static_cast<float>(c_[1]) * 32768.0f + (static_cast<float>(c_[3]) * dT) / 256.0f; /* C1*2^15 + C3*dT/2^8 */
 
     if (temp < 2000.0f) { /* TEMP < 20 °C */
         const float t_off = temp - 2000.0f;
@@ -199,5 +189,3 @@ bool read(Sample& out) {
     out.temp_c = temp * 0.01f;
     return true;
 }
-
-} // namespace ms5611

@@ -4,8 +4,6 @@
 
 namespace {
 
-const I2c* g_i2c = nullptr;
-
 // User bank 0 direct registers (datasheet DS-000577 section 16.1)
 constexpr uint8_t REG_DATA_START    = 0x00; /* ACCEL_DATA_X1_UI .. TEMP_DATA0_UI (14 bytes) */
 constexpr uint8_t REG_PWR_MGMT0     = 0x10;
@@ -26,8 +24,6 @@ constexpr uint8_t ACCEL_CONFIG_VAL = 0x18;
 
 // GYRO_UI_FS_SEL = 1 (±2000 dps -> 16.384 LSB/(deg/s)), GYRO_ODR = 0x08 (200 Hz).
 constexpr uint8_t GYRO_CONFIG_VAL = 0x18;
-
-uint8_t g_addr = 0x69;
 
 // Coarse busy-wait calibrated for the 4 MHz MSI core clock (no timer configured yet).
 void delay_us(uint32_t us) {
@@ -52,19 +48,14 @@ int16_t read_le_i16(const uint8_t* p) {
 
 } // namespace
 
-namespace icm45686 {
-
-bool init(const I2c& i2c, uint8_t addr) {
-    g_i2c = &i2c;
-    g_addr = addr & 0x7FU;
-
+bool Icm45686::init() const {
     delay_ms(3); /* datasheet power-up to register access is 1 ms min */
 
     /* AN-000364: retry the first I2C transaction after power-up if NACKed. */
     uint8_t who = 0;
     bool comm_ok = false;
     for (uint32_t attempt = 0; attempt < 5UL; ++attempt) {
-        if (g_i2c->read_regs(g_addr, REG_WHO_AM_I, &who, 1)) {
+        if (i2c_.read_regs(addr_, REG_WHO_AM_I, &who, 1)) {
             comm_ok = true;
             break;
         }
@@ -74,7 +65,7 @@ bool init(const I2c& i2c, uint8_t addr) {
         return false;
     }
 
-    if (!g_i2c->write_reg(g_addr, REG_MISC2, SOFT_RST_BIT)) {
+    if (!i2c_.write_reg(addr_, REG_MISC2, SOFT_RST_BIT)) {
         return false;
     }
     delay_ms(2);
@@ -83,7 +74,7 @@ bool init(const I2c& i2c, uint8_t addr) {
     bool reset_done = false;
     for (uint32_t i = 0; i < 20UL; ++i) {
         uint8_t v = 0;
-        if (!g_i2c->read_regs(g_addr, REG_MISC2, &v, 1)) {
+        if (!i2c_.read_regs(addr_, REG_MISC2, &v, 1)) {
             return false;
         }
         if ((v & SOFT_RST_BIT) == 0) {
@@ -96,32 +87,29 @@ bool init(const I2c& i2c, uint8_t addr) {
         return false;
     }
 
-    if (!g_i2c->write_reg(g_addr, REG_PWR_MGMT0, PWR_MGMT0_OFF)) {
+    if (!i2c_.write_reg(addr_, REG_PWR_MGMT0, PWR_MGMT0_OFF)) {
         return false;
     }
     delay_ms(1);
 
-    if (!g_i2c->write_reg(g_addr, REG_ACCEL_CONFIG0, ACCEL_CONFIG_VAL) ||
-        !g_i2c->write_reg(g_addr, REG_GYRO_CONFIG0, GYRO_CONFIG_VAL) ||
-        !g_i2c->write_reg(g_addr, REG_PWR_MGMT0, PWR_MGMT0_LN)) {
+    if (!i2c_.write_reg(addr_, REG_ACCEL_CONFIG0, ACCEL_CONFIG_VAL) ||
+        !i2c_.write_reg(addr_, REG_GYRO_CONFIG0, GYRO_CONFIG_VAL) ||
+        !i2c_.write_reg(addr_, REG_PWR_MGMT0, PWR_MGMT0_LN)) {
         return false;
     }
 
     /* Datasheet startup times: accel 10 ms, gyro 35 ms from LN enable to valid data. */
     delay_ms(40);
 
-    if (!g_i2c->read_regs(g_addr, REG_WHO_AM_I, &who, 1) || who != EXPECTED_WHO_AM_I) {
+    if (!i2c_.read_regs(addr_, REG_WHO_AM_I, &who, 1) || who != EXPECTED_WHO_AM_I) {
         return false;
     }
     return true;
 }
 
-bool read(Sample& out) {
-    if (g_i2c == nullptr) {
-        return false;
-    }
+bool Icm45686::read(Sample& out) const {
     uint8_t buf[14];
-    if (!g_i2c->read_regs(g_addr, REG_DATA_START, buf, sizeof(buf))) {
+    if (!i2c_.read_regs(addr_, REG_DATA_START, buf, sizeof(buf))) {
         return false;
     }
 
@@ -143,5 +131,3 @@ bool read(Sample& out) {
     out.temp_c = (static_cast<float>(t) / 128.0f) + 25.0f;
     return true;
 }
-
-} // namespace icm45686
