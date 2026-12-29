@@ -1,4 +1,5 @@
 #include "board/autopilot/board.h"
+#include "platform/pwm.h"
 
 namespace {
 
@@ -136,6 +137,9 @@ void print_gps_sample(const Uart& uart, const SamM10q::Sample& s) {
     uart.write("\r\n");
 }
 
+// SG90 servo: 50 Hz PWM on PA9 (TIM1_CH2), 500..2500 us pulse for 0..180 deg.
+const Pwm servo(Pwm::Timer::TIM1, 2, Gpio::Port::A, 9, 50);
+
 } // namespace
 
 int main(void) {
@@ -157,6 +161,12 @@ int main(void) {
 
     bool adc_pa15_ok = adc_pa15.init();
     uart.write(adc_pa15_ok ? "ADC init OK (PA15 ADC_IN11)\r\n" : "ADC PA15 init failed\r\n");
+
+    bool servo_ok = servo.init();
+    uart.write(servo_ok ? "Servo PWM init OK (PA9 TIM1_CH2)\r\n" : "Servo PWM init failed\r\n");
+
+    int32_t servo_angle = 0;
+    int32_t servo_step = 10;
 
     for (;;) {
         led.toggle();
@@ -223,6 +233,23 @@ int main(void) {
             } else {
                 uart.write("ADC PA15 read error\r\n");
                 adc_pa15_ok = false;
+            }
+        }
+
+        if (servo_ok) {
+            /* Map 0..180 deg to 25..125 per mille (500..2500 us of 20 ms). */
+            const uint16_t permille = static_cast<uint16_t>(25 + (servo_angle * 100) / 180);
+            if (!servo.set_duty(permille)) {
+                uart.write("Servo PWM set duty failed\r\n");
+                servo_ok = false;
+            }
+            servo_angle += servo_step;
+            if (servo_angle >= 180) {
+                servo_angle = 180;
+                servo_step = -10;
+            } else if (servo_angle <= 0) {
+                servo_angle = 0;
+                servo_step = 10;
             }
         }
 
