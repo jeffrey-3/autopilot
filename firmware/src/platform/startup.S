@@ -55,6 +55,15 @@ Reset_Handler:
     str   r3, [r1], #4
     b     3b
 4:
+    /* Run global C++ constructors (.init_array) */
+    ldr   r4, =__init_array_start
+    ldr   r5, =__init_array_end
+6:  cmp   r4, r5
+    bhs   7f
+    ldr   r3, [r4], #4
+    blx   r3
+    b     6b
+7:
     bl    main
 5:  b     5b                    /* trap if main ever returns */
 .size Reset_Handler, . - Reset_Handler

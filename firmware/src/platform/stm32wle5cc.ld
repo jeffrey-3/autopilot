@@ -25,6 +25,16 @@ SECTIONS
     . = ALIGN(4);
   } > FLASH
 
+  .init_array :
+  {
+    . = ALIGN(4);
+    PROVIDE(__init_array_start = .);
+    KEEP(*(SORT(.init_array.*)))
+    KEEP(*(.init_array*))
+    PROVIDE(__init_array_end = .);
+    . = ALIGN(4);
+  } > FLASH
+
   .data :
   {
     . = ALIGN(4);

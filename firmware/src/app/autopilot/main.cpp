@@ -1,13 +1,6 @@
 #include "board/autopilot/board.h"
-#include "common/chip/icm45686.h"
-#include "common/chip/ms5611.h"
-#include "common/chip/sam_m10q.h"
 
 namespace {
-
-constexpr uint8_t IMU_I2C_ADDR  = 0x69;
-constexpr uint8_t BARO_I2C_ADDR = 0x76;
-constexpr uint8_t GPS_I2C_ADDR  = 0x42;
 
 void print_int(const Uart& uart, int32_t value) {
     char buf[12];
@@ -137,10 +130,6 @@ int main(void) {
     board_init();
 
     uart.write("hello world\r\n");
-
-    Icm45686 imu(i2c, IMU_I2C_ADDR);
-    Ms5611 baro(i2c, BARO_I2C_ADDR);
-    SamM10q gps(i2c, GPS_I2C_ADDR);
 
     bool imu_ok = imu.init();
     uart.write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
