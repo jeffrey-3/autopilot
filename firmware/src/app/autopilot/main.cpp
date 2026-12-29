@@ -1,10 +1,7 @@
+#include "board/autopilot/board.h"
 #include "common/chip/icm45686.h"
 #include "common/chip/ms5611.h"
 #include "common/chip/sam_m10q.h"
-#include "platform/adc.h"
-#include "platform/gpio.h"
-#include "platform/i2c.h"
-#include "platform/uart.h"
 
 namespace {
 
@@ -137,14 +134,7 @@ void print_gps_sample(const Uart& uart, const sam_m10q::Sample& s) {
 } // namespace
 
 int main(void) {
-    const Gpio led(Gpio::Port::B, 12);
-    const Uart uart(Uart::Peripheral::USART2, 115200);
-    const I2c i2c{};
-    const Adc pb4_adc(Adc::PB4_CHANNEL);
-
-    led.init_output();
-    uart.init();
-    i2c.init();
+    board_init();
 
     uart.write("hello world\r\n");
 
@@ -157,7 +147,7 @@ int main(void) {
     bool gps_ok = sam_m10q::init(GPS_I2C_ADDR);
     uart.write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
 
-    bool adc_ok = pb4_adc.init();
+    bool adc_ok = adc.init();
     uart.write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init failed\r\n");
 
     for (;;) {
@@ -203,11 +193,11 @@ int main(void) {
         }
 
         if (!adc_ok) {
-            adc_ok = pb4_adc.init();
+            adc_ok = adc.init();
             uart.write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init retry failed\r\n");
         } else {
             uint32_t mv = 0;
-            if (pb4_adc.read_mv(mv)) {
+            if (adc.read_mv(mv)) {
                 uart.write("adc PB4 voltage: ");
                 print_int(uart, static_cast<int32_t>(mv));
                 uart.write(" mV (");

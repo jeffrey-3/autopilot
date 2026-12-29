@@ -12,7 +12,7 @@ public:
         H = 7,
     };
 
-    Gpio(Port port, uint8_t pin);
+    constexpr Gpio(Port port, uint8_t pin) : port_(port), pin_(pin) {}
 
     void init_output() const;
     void set() const;

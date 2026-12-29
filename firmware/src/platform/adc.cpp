@@ -55,8 +55,6 @@ bool disable_adc() {
 
 } // namespace
 
-Adc::Adc(uint8_t channel) : channel_(channel) {}
-
 bool Adc::init() const {
     RCC_AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
     RCC_APB2ENR |= RCC_APB2ENR_ADCEN;

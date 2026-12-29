@@ -16,8 +16,6 @@ uint32_t port_base(Gpio::Port port) {
 
 } // namespace
 
-Gpio::Gpio(Port port, uint8_t pin) : port_(port), pin_(pin) {}
-
 void Gpio::init_output() const {
     RCC_AHB2ENR |= (1UL << static_cast<uint8_t>(port_));
     (void)RCC_AHB2ENR; /* dummy read to ensure clock enable takes effect */

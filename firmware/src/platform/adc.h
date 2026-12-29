@@ -7,7 +7,7 @@ public:
     // PB4 is connected to ADC1_IN3 on STM32WLE5CC.
     static constexpr uint8_t PB4_CHANNEL = 3;
 
-    explicit Adc(uint8_t channel);
+    constexpr explicit Adc(uint8_t channel) : channel_(channel) {}
 
     // Configures PB4 as analog input, enables ADC1 clock and voltage regulator,
     // runs self-calibration, enables ADC and turns on the VREFINT measurement path.

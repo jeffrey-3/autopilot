@@ -4,11 +4,6 @@
 
 namespace {
 
-struct PinRef {
-    Gpio::Port port;
-    uint8_t pin;
-};
-
 constexpr uint32_t AF7_USART = 7UL;
 constexpr uint32_t AF8_LPUART = 8UL;
 
@@ -32,20 +27,6 @@ uint32_t periph_base(Uart::Peripheral peripheral) {
         case Uart::Peripheral::LPUART1: return LPUART1_BASE;
     }
     return 0U;
-}
-
-PinRef default_tx_pin(Uart::Peripheral peripheral) {
-    if (peripheral == Uart::Peripheral::USART1) {
-        return PinRef{Gpio::Port::A, 9};
-    }
-    return PinRef{Gpio::Port::A, 2};
-}
-
-PinRef default_rx_pin(Uart::Peripheral peripheral) {
-    if (peripheral == Uart::Peripheral::USART1) {
-        return PinRef{Gpio::Port::A, 10};
-    }
-    return PinRef{Gpio::Port::A, 3};
 }
 
 bool is_tx_pin(Uart::Peripheral peripheral, Gpio::Port port, uint8_t pin) {
@@ -133,22 +114,6 @@ void configure_af_pin(Gpio::Port port, uint8_t pin, uint32_t af) {
 }
 
 } // namespace
-
-Uart::Uart(uint32_t baud_rate)
-    : Uart(Peripheral::USART2, Gpio::Port::A, 2U, Gpio::Port::A, 3U, baud_rate) {}
-
-Uart::Uart(Peripheral peripheral, uint32_t baud_rate)
-    : Uart(peripheral, default_tx_pin(peripheral).port, default_tx_pin(peripheral).pin,
-           default_rx_pin(peripheral).port, default_rx_pin(peripheral).pin, baud_rate) {}
-
-Uart::Uart(Peripheral peripheral, Gpio::Port tx_port, uint8_t tx_pin,
-           Gpio::Port rx_port, uint8_t rx_pin, uint32_t baud_rate)
-    : peripheral_(peripheral),
-      tx_port_(tx_port),
-      tx_pin_(tx_pin),
-      rx_port_(rx_port),
-      rx_pin_(rx_pin),
-      baud_rate_(baud_rate) {}
 
 bool Uart::init() const {
     const uint32_t base = periph_base(peripheral_);

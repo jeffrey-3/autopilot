@@ -4,7 +4,7 @@
 
 class I2c {
 public:
-    I2c() = default;
+    constexpr I2c() = default;
 
     // Configures I2C1 on PB7 (SDA) and PB8 (SCL) for 100 kHz standard mode.
     void init() const;
