@@ -1,6 +1,7 @@
 #include "common/chip/icm45686.h"
 #include "common/chip/ms5611.h"
 #include "common/chip/sam_m10q.h"
+#include "platform/adc.h"
 #include "platform/gpio.h"
 #include "platform/i2c.h"
 #include "platform/uart.h"
@@ -154,6 +155,9 @@ int main(void) {
     bool gps_ok = sam_m10q::init(kGpsI2cAddr);
     uart::write(gps_ok ? "SAM-M10Q init OK at 0x42\r\n" : "SAM-M10Q init failed at 0x42\r\n");
 
+    bool adc_ok = adc::init();
+    uart::write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init failed\r\n");
+
     for (;;) {
         gpio::toggle(led_port, led_pin);
 
@@ -193,6 +197,25 @@ int main(void) {
             } else {
                 uart::write("SAM-M10Q read error\r\n");
                 gps_ok = false;
+            }
+        }
+
+        if (!adc_ok) {
+            adc_ok = adc::init();
+            uart::write(adc_ok ? "ADC init OK (PB4 ADC_IN3)\r\n" : "ADC init retry failed\r\n");
+        } else {
+            uint32_t mv = 0;
+            if (adc::read_mv(adc::kPb4Channel, mv)) {
+                uart::write("adc PB4 voltage: ");
+                print_int(static_cast<int32_t>(mv));
+                uart::write(" mV (");
+                print_int(static_cast<int32_t>(mv / 1000U));
+                uart::write_char('.');
+                print_padded_u32(mv % 1000U, 3);
+                uart::write(" V)\r\n");
+            } else {
+                uart::write("ADC read error\r\n");
+                adc_ok = false;
             }
         }
 
