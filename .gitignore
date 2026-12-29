@@ -1,5 +1,5 @@
 # Build output directory
-firmware/build/
+build/
 
 # Build artifacts
 *.o
@@ -7,7 +7,7 @@ firmware/build/
 *.bin
 *.hex
 *.map
-firmware/compile_commands.json
+compile_commands.json
 
 # clangd index cache
 .cache

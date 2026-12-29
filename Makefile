@@ -3,8 +3,8 @@ CXX     = arm-none-eabi-g++
 OBJCOPY = arm-none-eabi-objcopy
 FLAGS   = -mcpu=cortex-m4 -mthumb -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
 
-SRC_DIR   = firmware/src
-BUILD_DIR = firmware/build
+SRC_DIR   = src
+BUILD_DIR = build
 TARGET    ?= autopilot
 LDSCRIPT  = $(SRC_DIR)/platform/stm32wle5cc.ld
 
@@ -26,7 +26,7 @@ OBJS      = $(addprefix $(BUILD_DIR)/,$(notdir $(ASRCS:.S=.o) $(CSRCS:.c=.o) $(C
 ELF       = $(BUILD_DIR)/blink.elf
 BIN       = $(BUILD_DIR)/blink.bin
 
-COMPILE_DB = firmware/compile_commands.json
+COMPILE_DB = compile_commands.json
 
 all: $(COMPILE_DB) $(BIN)
 
