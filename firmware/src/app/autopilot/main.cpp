@@ -162,6 +162,9 @@ int main(void) {
     bool adc_pa15_ok = adc_pa15.init();
     uart.write(adc_pa15_ok ? "ADC init OK (PA15 ADC_IN11)\r\n" : "ADC PA15 init failed\r\n");
 
+    bool adc_pb3_ok = adc_pb3.init();
+    uart.write(adc_pb3_ok ? "ADC init OK (PB3 ADC_IN2)\r\n" : "ADC PB3 init failed\r\n");
+
     bool servo_ok = servo.init();
     uart.write(servo_ok ? "Servo PWM init OK (PA9 TIM1_CH2)\r\n" : "Servo PWM init failed\r\n");
 
@@ -233,6 +236,19 @@ int main(void) {
             } else {
                 uart.write("ADC PA15 read error\r\n");
                 adc_pa15_ok = false;
+            }
+        }
+
+        if (!adc_pb3_ok) {
+            adc_pb3_ok = adc_pb3.init();
+            uart.write(adc_pb3_ok ? "ADC init OK (PB3 ADC_IN2)\r\n" : "ADC PB3 init retry failed\r\n");
+        } else {
+            uint32_t mv = 0;
+            if (adc_pb3.read_mv(mv)) {
+                print_voltage(uart, "PB3", mv);
+            } else {
+                uart.write("ADC PB3 read error\r\n");
+                adc_pb3_ok = false;
             }
         }
 

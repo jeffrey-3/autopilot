@@ -14,6 +14,7 @@ extern const Uart uart;     // USART2 on PA2 (TX) / PA3 (RX), 115200 8N1
 extern const I2c i2c;       // I2C1 on PB7 (SDA) / PB8 (SCL), 100 kHz
 extern const Adc adc;       // PB4 (ADC1_IN3)
 extern const Adc adc_pa15;  // PA15 (ADC1_IN11)
+extern const Adc adc_pb3;   // PB3 (ADC1_IN2)
 extern Icm45686 imu;        // ICM45686 at I2C address 0x69
 extern Ms5611 baro;         // MS5611 at I2C address 0x76
 extern SamM10q gps;         // SAM-M10Q at I2C address 0x42
