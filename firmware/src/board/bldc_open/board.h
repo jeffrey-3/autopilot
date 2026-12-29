@@ -1,0 +1,23 @@
+#pragma once
+
+#include "platform/gpio.h"
+#include "platform/pwm.h"
+#include "platform/uart.h"
+
+// Motor PWM frequency. 6 kHz gives 16.5 us high-side on-time at 10 % duty.
+constexpr uint32_t MOTOR_PWM_HZ = 6000;
+
+// DRV8300 gate-driver PWM inputs
+extern const Pwm pwm_hs_a;     // PB6  TIM16_CH1N (complementary output)
+extern const Pwm pwm_ls_a;     // PA6  TIM16_CH1
+extern const Pwm pwm_hs_b;     // PA1  TIM2_CH2
+extern const Pwm pwm_ls_b;     // PA5  TIM2_CH1
+extern const Pwm pwm_hs_c;     // PA11 TIM1_CH4
+extern const Pwm pwm_ls_c;     // PA8  TIM1_CH1
+
+extern const Gpio led;         // PB12 status LED
+extern const Uart uart;        // USART2 on PA2 (TX) / PA3 (RX), 115200 8N1
+
+// Initializes the board peripherals and leaves all gate-driver inputs off.
+// Returns false if any peripheral configuration fails.
+bool board_init();

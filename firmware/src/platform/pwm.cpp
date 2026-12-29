@@ -172,12 +172,13 @@ bool Pwm::init() const {
         (REG32(base + ccmr_offset) & ~(0x7UL << ccmr_ocm_shift)) | ccmr_ocpe_bit |
         (TIM_OCM_PWM1 << ccmr_ocm_shift);
 
-    /* Output enable. The complementary output uses active-low polarity so the
+    /* Output enable. When only OCxN is enabled (CCxE=0, CCxNE=1), the timer does
+       not invert the reference: with CCxNP=0 the pin follows OCxREF, so the
        pin is high while CNT < CCR, the same as the main outputs. */
     const uint32_t ccer_shift = static_cast<uint32_t>(channel_ - 1U) * 4U;
     if (complementary_) {
         const uint32_t n_shift = ccer_shift + 2U;
-        TIM_CCER(base) = (TIM_CCER(base) & ~(0x3UL << n_shift)) | (0x3UL << n_shift);
+        TIM_CCER(base) = (TIM_CCER(base) & ~(0x3UL << n_shift)) | (1UL << n_shift);
     } else {
         TIM_CCER(base) = (TIM_CCER(base) & ~(0x3UL << ccer_shift)) | (1UL << ccer_shift);
     }
