@@ -40,7 +40,12 @@ uint32_t timer_af(Pwm::Timer timer) {
     return (timer == Pwm::Timer::TIM1 || timer == Pwm::Timer::TIM2) ? AF1_TIM : AF14_TIM;
 }
 
-bool pin_matches(Pwm::Timer timer, uint8_t channel, Gpio::Port port, uint8_t pin) {
+bool pin_matches(Pwm::Timer timer, uint8_t channel, Gpio::Port port, uint8_t pin,
+                 bool complementary) {
+    if (complementary) {
+        return timer == Pwm::Timer::TIM16 && channel == 1U &&
+               port == Gpio::Port::B && pin == 6U;
+    }
     switch (timer) {
     case Pwm::Timer::TIM1:
         return port == Gpio::Port::A &&
@@ -143,7 +148,7 @@ bool Pwm::init() const {
     if (base == 0U || port_base(port_) == 0U || channel_ < 1U || channel_ > 4U) {
         return false;
     }
-    if (!pin_matches(timer_, channel_, port_, pin_)) {
+    if (!pin_matches(timer_, channel_, port_, pin_, complementary_)) {
         return false;
     }
 
@@ -167,9 +172,15 @@ bool Pwm::init() const {
         (REG32(base + ccmr_offset) & ~(0x7UL << ccmr_ocm_shift)) | ccmr_ocpe_bit |
         (TIM_OCM_PWM1 << ccmr_ocm_shift);
 
-    /* Output enable, active-high polarity. */
+    /* Output enable. The complementary output uses active-low polarity so the
+       pin is high while CNT < CCR, the same as the main outputs. */
     const uint32_t ccer_shift = static_cast<uint32_t>(channel_ - 1U) * 4U;
-    TIM_CCER(base) = (TIM_CCER(base) & ~(0x3UL << ccer_shift)) | (1UL << ccer_shift);
+    if (complementary_) {
+        const uint32_t n_shift = ccer_shift + 2U;
+        TIM_CCER(base) = (TIM_CCER(base) & ~(0x3UL << n_shift)) | (0x3UL << n_shift);
+    } else {
+        TIM_CCER(base) = (TIM_CCER(base) & ~(0x3UL << ccer_shift)) | (1UL << ccer_shift);
+    }
 
     /* Advanced timers need main output enable (BDTR.MOE). */
     if (is_advanced_timer(timer_)) {
@@ -201,5 +212,55 @@ bool Pwm::set_duty(uint16_t permille) const {
     /* PWM mode 1: CCR = ARR + 1 gives 100 % high (CNT < CCR always true). */
     const uint32_t ccr = ((arr + 1UL) * static_cast<uint32_t>(permille)) / 1000UL;
     TIM_CCR(base, channel_) = ccr;
+    return true;
+}
+
+bool Pwm::set_enabled(bool enabled) const {
+    const uint32_t base = timer_base(timer_);
+    if (base == 0U || channel_ < 1U || channel_ > 4U) {
+        return false;
+    }
+
+    const uint32_t shift = static_cast<uint32_t>(channel_ - 1U) * 4U +
+                           (complementary_ ? 2U : 0U);
+    const uint32_t bit = 1UL << shift;
+    if (enabled) {
+        TIM_CCER(base) |= bit;
+    } else {
+        TIM_CCER(base) &= ~bit;
+    }
+    return true;
+}
+
+bool Pwm::update_now() const {
+    const uint32_t base = timer_base(timer_);
+    if (base == 0U) {
+        return false;
+    }
+    TIM_EGR(base) = TIM_EGR_UG;
+    return true;
+}
+
+bool Pwm::wait_high_start() const {
+    const uint32_t base = timer_base(timer_);
+    if (base == 0U || channel_ < 1U || channel_ > 4U) {
+        return false;
+    }
+    const uint32_t ccr = TIM_CCR(base, channel_);
+    if (ccr == 0U) {
+        return false;
+    }
+
+    uint32_t guard = 1000000UL;
+    while ((TIM_CNT(base) & 0xFFFFUL) < ccr) {
+        if (guard-- == 0UL) {
+            return false;
+        }
+    }
+    while ((TIM_CNT(base) & 0xFFFFUL) >= ccr) {
+        if (guard-- == 0UL) {
+            return false;
+        }
+    }
     return true;
 }

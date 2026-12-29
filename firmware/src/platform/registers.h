@@ -37,17 +37,22 @@
 /* -------------------------------------------------------------------------- */
 /* RCC                                                                         */
 /* -------------------------------------------------------------------------- */
+#define RCC_CR_OFFSET         (0x00UL)
 #define RCC_AHB2ENR_OFFSET    (0x4CUL)
 #define RCC_APB1ENR1_OFFSET   (0x58UL)
 #define RCC_APB1ENR2_OFFSET   (0x5CUL)
 #define RCC_APB2ENR_OFFSET    (0x60UL)
 #define RCC_CCIPR_OFFSET      (0x88UL)
 
+#define RCC_CR                REG32(RCC_BASE + RCC_CR_OFFSET)
 #define RCC_AHB2ENR           REG32(RCC_BASE + RCC_AHB2ENR_OFFSET)
 #define RCC_APB1ENR1          REG32(RCC_BASE + RCC_APB1ENR1_OFFSET)
 #define RCC_APB1ENR2          REG32(RCC_BASE + RCC_APB1ENR2_OFFSET)
 #define RCC_APB2ENR           REG32(RCC_BASE + RCC_APB2ENR_OFFSET)
 #define RCC_CCIPR             REG32(RCC_BASE + RCC_CCIPR_OFFSET)
+
+#define RCC_CR_HSION          (1UL << 8)  /* HSI16 (16 MHz) oscillator enable */
+#define RCC_CR_HSIRDY         (1UL << 10) /* HSI16 oscillator ready */
 
 #define RCC_AHB2ENR_GPIOAEN   (1UL << 0)
 #define RCC_AHB2ENR_GPIOBEN   (1UL << 1)
@@ -78,6 +83,11 @@
 #define RCC_CCIPR_LPUART1SEL_Pos  (10U)
 #define RCC_CCIPR_LPUART1SEL_Msk  (0x3UL << RCC_CCIPR_LPUART1SEL_Pos)
 #define RCC_CCIPR_LPUART1SEL      RCC_CCIPR_LPUART1SEL_Msk
+
+/* ADCSEL: 00 = none, 01 = HSI16, 10 = PLLPCLK, 11 = SYSCLK */
+#define RCC_CCIPR_ADCSEL_Pos      (28U)
+#define RCC_CCIPR_ADCSEL_MASK     (0x3UL << RCC_CCIPR_ADCSEL_Pos)
+#define RCC_CCIPR_ADCSEL_HSI      (0x1UL << RCC_CCIPR_ADCSEL_Pos)
 
 /* -------------------------------------------------------------------------- */
 /* GPIO                                                                        */
@@ -227,6 +237,7 @@
 #define TIM_CCER_OFFSET       (0x20UL)
 #define TIM_PSC_OFFSET        (0x28UL)
 #define TIM_ARR_OFFSET        (0x2CUL)
+#define TIM_CNT_OFFSET        (0x24UL)
 #define TIM_CCR1_OFFSET       (0x34UL)
 #define TIM_BDTR_OFFSET       (0x44UL)
 
@@ -242,6 +253,7 @@
 #define TIM_CCMR1(base)       REG32((base) + TIM_CCMR1_OFFSET)
 #define TIM_CCMR2(base)       REG32((base) + TIM_CCMR2_OFFSET)
 #define TIM_CCER(base)        REG32((base) + TIM_CCER_OFFSET)
+#define TIM_CNT(base)         REG32((base) + TIM_CNT_OFFSET)
 #define TIM_PSC(base)         REG32((base) + TIM_PSC_OFFSET)
 #define TIM_ARR(base)         REG32((base) + TIM_ARR_OFFSET)
 #define TIM_CCR(base, ch)     REG32((base) + TIM_CCR1_OFFSET + 4UL * ((ch) - 1U))
@@ -279,11 +291,11 @@
 /* CR bits with HW property "rs": write 0 has no effect */
 #define ADC_CR_RS_MASK        (ADC_CR_ADCAL | ADC_CR_ADEN | ADC_CR_ADDIS | ADC_CR_ADSTART | ADC_CR_ADSTP)
 
-#define ADC_CFGR2_CKMODE_Pos  (30U)
-#define ADC_CFGR2_CKMODE_PCLK_DIV2 (1UL << ADC_CFGR2_CKMODE_Pos)
+/* CFGR2 CKMODE = 00 selects the asynchronous kernel clock (RCC ADCSEL). */
 
 #define ADC_SMPR_SMP1_MAX     (7UL) /* 160.5 ADC clock cycles */
 
+#define ADC_CCR_PRESC_MASK    (0xFUL << 18) /* asynchronous clock prescaler */
 #define ADC_CCR_VREFEN        (1UL << 22)
 
 #define ADC1_ISR              REG32(ADC1_BASE + ADC_ISR_OFFSET)
@@ -296,3 +308,13 @@
 #define ADC1_DR               REG32(ADC1_BASE + ADC_DR_OFFSET)
 #define ADC1_CALFACT          REG32(ADC1_BASE + ADC_CALFACT_OFFSET)
 #define ADC1_CCR              REG32(ADC1_BASE + ADC_CCR_OFFSET)
+
+/* -------------------------------------------------------------------------- */
+/* Cortex-M4 SysTick (free-running time base)                                  */
+/* -------------------------------------------------------------------------- */
+#define SYSTICK_BASE          (0xE000E010UL)
+#define SYST_CSR              REG32(SYSTICK_BASE + 0x00UL)
+#define SYST_RVR              REG32(SYSTICK_BASE + 0x04UL)
+#define SYST_CVR              REG32(SYSTICK_BASE + 0x08UL)
+#define SYST_CSR_ENABLE       (1UL << 0)
+#define SYST_CSR_CLKSOURCE    (1UL << 2)
