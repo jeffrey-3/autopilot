@@ -60,8 +60,15 @@ public:
     // Waits for a conversion started by start_conversion() and returns its raw code.
     bool read_result(uint16_t& raw) const;
 
-    // Selects the bound channel, performs one conversion and returns the raw code.
+    // Selects the bound channel, performs one conversion and returns the raw
+    // code. Blocks for the conversion time (about 11 us at the default sample time).
     bool read_raw(uint16_t& raw) const;
+
+    // Reads VDDA in millivolts from VREFINT and its factory calibration value.
+    bool read_supply_mv(uint32_t& vdda_mv) const;
+
+    // Converts a raw 12-bit code from this ADC to millivolts using vdda_mv.
+    uint32_t raw_to_mv(uint16_t raw, uint32_t vdda_mv) const;
 
     // Converts the bound channel to millivolts using VREFINT and its factory
     // calibration value so the result is independent of VDDA. Use the default

@@ -229,7 +229,7 @@ bool Adc::read_raw(uint16_t& raw) const {
     return convert_channel(static_cast<uint8_t>(channel_), raw);
 }
 
-bool Adc::read_mv(uint32_t& mv) const {
+bool Adc::read_supply_mv(uint32_t& vdda_mv) const {
     uint16_t vref_raw = 0;
     // Plausible VREFINT window (VDDA ~1.24 V to ~4.95 V) rejects glitches and
     // guarantees vdda_mv * raw stays well inside uint32_t.
@@ -240,16 +240,23 @@ bool Adc::read_mv(uint32_t& mv) const {
     const uint32_t vref_cal =
         static_cast<uint32_t>(*reinterpret_cast<const volatile uint16_t*>(VREFINT_CAL_ADDR));
     // VREF+ (mV) = 3300 mV * VREFINT_CAL / VREFINT_DATA.
-    uint32_t vdda_mv = VREF_CAL_MV;
+    vdda_mv = VREF_CAL_MV;
     if (vref_cal != 0U && vref_cal != 0xFFFFU) {
         vdda_mv = (VREF_CAL_MV * vref_cal + vref_raw / 2U) / vref_raw;
     }
+    return true;
+}
 
+uint32_t Adc::raw_to_mv(uint16_t raw, uint32_t vdda_mv) const {
+    return (vdda_mv * static_cast<uint32_t>(raw) + ADC_FULL_SCALE / 2U) / ADC_FULL_SCALE;
+}
+
+bool Adc::read_mv(uint32_t& mv) const {
+    uint32_t vdda_mv = 0;
     uint16_t raw = 0;
-    if (!read_raw(raw)) {
+    if (!read_supply_mv(vdda_mv) || !read_raw(raw)) {
         return false;
     }
-
-    mv = (vdda_mv * static_cast<uint32_t>(raw) + ADC_FULL_SCALE / 2U) / ADC_FULL_SCALE;
+    mv = raw_to_mv(raw, vdda_mv);
     return true;
 }

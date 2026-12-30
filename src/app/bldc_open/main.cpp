@@ -18,7 +18,14 @@ constexpr uint32_t STEP_DEC_US = 10UL;         // period decrease per step
 //                state (1 Hz)
 // The UART is interrupt-driven (see platform/uart.cpp): the main loop only
 // moves bytes to and from ring buffers, so UART traffic never stalls timing.
-constexpr uint32_t TEMP_PERIOD_US = 100000UL;   // 10 Hz temperature/voltage/current
+constexpr uint32_t TEMP_PERIOD_US = 100000UL;   // 10 Hz telemetry report
+
+// Fast ADC oversampling: the current shunt sees spikes at the 6 kHz motor PWM
+// rate, so take many short samples and average them over each 100 ms report.
+// One raw conversion blocks for ~11 us, which is far below the 2 ms minimum
+// motor step; motor deadlines stay absolute so timing does not drift.
+constexpr uint32_t CURRENT_SAMPLE_US = 200UL;   // 5 kHz, 500 samples per report
+constexpr uint32_t VOLTAGE_SAMPLE_US = 1000UL;  // 1 kHz, 100 samples per report
 
 // Battery sense: PB4 sees Vbat through a 118:18 divider.
 constexpr uint32_t BATTERY_DIV_NUM = 118UL;
@@ -250,8 +257,13 @@ int main(void) {
     bool imu_ok = imu.init();
     uint32_t now = now_ticks();
     uint32_t next_temp_at = now;
+    uint32_t next_current_at = now;
+    uint32_t next_voltage_at = now;
     uint32_t next_state_at = now + us_to_ticks(STATE_PERIOD_US);
     uint32_t imu_retry_at = now + us_to_ticks(IMU_RETRY_US);
+    uint32_t vdda_mv = 0U;
+    uint32_t current_sum = 0U, current_count = 0U;
+    uint32_t battery_sum = 0U, battery_count = 0U;
 
     Motor motor;
     char cmd[CMD_MAX];
@@ -288,7 +300,33 @@ int main(void) {
 
         motor.update(now);
 
-        // IMU temperature, 10 Hz.
+        // Fast raw sampling for the current shunt (5 kHz) and battery divider
+        // (1 kHz). Each pass blocks for one conversion only, so motor steps
+        // stay on time; averages are formed over the 100 ms telemetry window.
+        if (reached(now, next_current_at)) {
+            next_current_at += us_to_ticks(CURRENT_SAMPLE_US);
+            if (reached(now, next_current_at)) {
+                next_current_at = now + us_to_ticks(CURRENT_SAMPLE_US);
+            }
+            uint16_t raw = 0;
+            if (adc_current.read_raw(raw)) {
+                current_sum += raw;
+                current_count++;
+            }
+        }
+        if (reached(now, next_voltage_at)) {
+            next_voltage_at += us_to_ticks(VOLTAGE_SAMPLE_US);
+            if (reached(now, next_voltage_at)) {
+                next_voltage_at = now + us_to_ticks(VOLTAGE_SAMPLE_US);
+            }
+            uint16_t raw = 0;
+            if (adc_battery.read_raw(raw)) {
+                battery_sum += raw;
+                battery_count++;
+            }
+        }
+
+        // Telemetry report, 10 Hz: averaged voltage/current and IMU temperature.
         if (reached(now, next_temp_at)) {
             next_temp_at += us_to_ticks(TEMP_PERIOD_US);
             if (reached(now, next_temp_at)) {
@@ -311,17 +349,38 @@ int main(void) {
                 }
             }
 
-            uint32_t mv = 0U;
-            if (adc_battery.read_mv(mv)) {
+            // Report the averages of the window that just ended.
+            if (vdda_mv != 0U && battery_count > 0U) {
+                const uint32_t avg_raw =
+                    (battery_sum + battery_count / 2U) / battery_count;
+                const uint32_t pin_mv =
+                    adc_battery.raw_to_mv(static_cast<uint16_t>(avg_raw), vdda_mv);
                 const uint32_t battery_mv =
-                    (mv * BATTERY_DIV_NUM + BATTERY_DIV_DEN / 2UL) / BATTERY_DIV_DEN;
+                    (pin_mv * BATTERY_DIV_NUM + BATTERY_DIV_DEN / 2UL) / BATTERY_DIV_DEN;
                 send_value("V ", static_cast<float>(battery_mv) / 1000.0f);
-            } else {
+            } else if (battery_count == 0U) {
                 (void)adc_battery.init();
             }
-            if (adc_current.read_mv(mv)) {
+            if (vdda_mv != 0U && current_count > 0U) {
+                const uint32_t avg_raw =
+                    (current_sum + current_count / 2U) / current_count;
+                const uint32_t mv =
+                    adc_current.raw_to_mv(static_cast<uint16_t>(avg_raw), vdda_mv);
                 send_value("I ", static_cast<float>(mv) / static_cast<float>(CURRENT_MV_PER_A));
+            } else if (current_count == 0U) {
+                (void)adc_current.init();
+            }
+            battery_sum = 0U;
+            battery_count = 0U;
+            current_sum = 0U;
+            current_count = 0U;
+
+            // Refresh VDDA once per window for the raw-to-mV conversion.
+            uint32_t vdda = 0U;
+            if (adc_current.read_supply_mv(vdda)) {
+                vdda_mv = vdda;
             } else {
+                vdda_mv = 0U;
                 (void)adc_current.init();
             }
         }
