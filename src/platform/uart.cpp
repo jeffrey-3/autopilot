@@ -10,6 +10,55 @@ constexpr uint32_t AF8_LPUART = 8UL;
 // MSI runs at 4 MHz out of reset; AHB and APB1/APB2 prescalers are /1.
 constexpr uint32_t KERNEL_CLOCK_HZ = 4000000UL;
 
+// Interrupt-driven ring buffers. The main loop only moves bytes to and from
+// these buffers; the USART interrupt does the waiting, so UART traffic never
+// stalls the caller. Single producer / single consumer per ring.
+constexpr uint32_t RX_BUF_SIZE = 64U;   // power of 2
+constexpr uint32_t TX_BUF_SIZE = 512U;  // power of 2
+constexpr uint32_t RX_BUF_MASK = RX_BUF_SIZE - 1U;
+constexpr uint32_t TX_BUF_MASK = TX_BUF_SIZE - 1U;
+
+volatile char rx_buf[RX_BUF_SIZE];
+volatile uint32_t rx_head = 0;  // next write index, owned by the interrupt handler
+volatile uint32_t rx_tail = 0;  // next read index, owned by the main loop
+volatile char tx_buf[TX_BUF_SIZE];
+volatile uint32_t tx_head = 0;  // next write index, owned by the main loop
+volatile uint32_t tx_tail = 0;  // next read index, owned by the interrupt handler
+uint32_t irq_base = 0;          // USART base served by the interrupt handlers
+
+void uart_irq() {
+    if (irq_base == 0U) {
+        return;
+    }
+    const uint32_t isr = USART_ISR(irq_base);
+
+    /* Reading RDR after ISR clears RXNE and ORE. */
+    if ((isr & (USART_ISR_RXNE | USART_ISR_ORE)) != 0U) {
+        const char c = static_cast<char>(USART_RDR(irq_base) & 0xFFUL);
+        if ((isr & USART_ISR_RXNE) != 0U) {
+            const uint32_t next = (rx_head + 1U) & RX_BUF_MASK;
+            if (next != rx_tail) {
+                rx_buf[rx_head] = c;
+                rx_head = next;
+            }
+        }
+    }
+
+    if ((isr & USART_ISR_TXE) != 0U && (USART_CR1(irq_base) & USART_CR1_TXEIE) != 0U) {
+        if (tx_tail != tx_head) {
+            USART_TDR(irq_base) = static_cast<uint8_t>(tx_buf[tx_tail]);
+            tx_tail = (tx_tail + 1U) & TX_BUF_MASK;
+        }
+        if (tx_tail == tx_head) {
+            USART_CR1(irq_base) &= ~USART_CR1_TXEIE;
+            /* Re-check: the main loop may have queued a byte meanwhile. */
+            if (tx_tail != tx_head) {
+                USART_CR1(irq_base) |= USART_CR1_TXEIE;
+            }
+        }
+    }
+}
+
 uint32_t port_base(Gpio::Port port) {
     switch (port) {
         case Gpio::Port::A: return GPIOA_BASE;
@@ -153,7 +202,23 @@ bool Uart::init() const {
         LPUART_PRESC(base) = 0; /* input clock not divided */
     }
     USART_BRR(base) = brr;
-    USART_CR1(base) = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
+
+    /* Interrupt-driven mode: RXNEIE buffers received bytes, TXEIE drains TX. */
+    rx_head = 0;
+    rx_tail = 0;
+    tx_head = 0;
+    tx_tail = 0;
+    irq_base = base;
+    USART_CR1(base) = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE;
+
+    uint32_t irq = LPUART1_IRQn;
+    if (peripheral_ == Peripheral::USART1) {
+        irq = USART1_IRQn;
+    } else if (peripheral_ == Peripheral::USART2) {
+        irq = USART2_IRQn;
+    }
+    NVIC_ISER(irq / 32U) = 1UL << (irq % 32U);
+    __asm volatile("dsb\nisb" ::: "memory");
     return true;
 }
 
@@ -162,19 +227,41 @@ void Uart::write_char(char c) const {
     if (base == 0U) {
         return;
     }
-    while ((USART_ISR(base) & USART_ISR_TXE) == 0) {
+    const uint32_t next = (tx_head + 1U) & TX_BUF_MASK;
+    if (next == tx_tail) {
+        return; /* buffer full: drop the byte instead of stalling the caller */
     }
-    USART_TDR(base) = static_cast<uint8_t>(c);
+    tx_buf[tx_head] = c;
+    tx_head = next;
+    USART_CR1(base) |= USART_CR1_TXEIE;
 }
 
 void Uart::write(const char* s) const {
-    const uint32_t base = periph_base(peripheral_);
-    if (base == 0U) {
+    if (periph_base(peripheral_) == 0U) {
         return;
     }
     while (*s != '\0') {
         write_char(*s++);
     }
-    while ((USART_ISR(base) & USART_ISR_TC) == 0) {
-    } /* wait until the last byte has left the shift register */
+}
+
+bool Uart::read_char(char& c) const {
+    if (rx_head == rx_tail) {
+        return false;
+    }
+    c = rx_buf[rx_tail];
+    rx_tail = (rx_tail + 1U) & RX_BUF_MASK;
+    return true;
+}
+
+extern "C" void USART1_IRQHandler() {
+    uart_irq();
+}
+
+extern "C" void USART2_IRQHandler() {
+    uart_irq();
+}
+
+extern "C" void LPUART1_IRQHandler() {
+    uart_irq();
 }

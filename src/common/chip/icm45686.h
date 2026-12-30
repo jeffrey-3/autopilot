@@ -25,6 +25,10 @@ public:
     // Returns false on I2C communication error.
     bool read(Sample& out) const;
 
+    // Reads only the temperature registers (2 bytes, faster than read()).
+    // Returns false on I2C communication error.
+    bool read_temperature(float& temp_c) const;
+
 private:
     const I2c& i2c_;
     uint8_t addr_;

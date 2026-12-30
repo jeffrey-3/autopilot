@@ -28,9 +28,15 @@ public:
 
     // Configures 8N1 on the selected peripheral and pins using the 4 MHz reset
     // PCLK kernel clock. Returns false if the peripheral/pins/baud rate are invalid.
+    // Interrupt-driven: received bytes are buffered until read_char() takes them.
     bool init() const;
+
+    // Queues a byte for transmission without waiting; drops it if the TX buffer is full.
     void write_char(char c) const;
     void write(const char* s) const;
+
+    // Non-blocking: stores the oldest received byte in c. Returns false if none is buffered.
+    bool read_char(char& c) const;
 
 private:
     Peripheral peripheral_;

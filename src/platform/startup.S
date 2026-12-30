@@ -23,7 +23,13 @@ g_pfnVectors:
     .word 0                     /* reserved */
     .word PendSV_Handler
     .word SysTick_Handler
-    .rept 62                    /* IRQ 0..61 (STM32WLE5) */
+    .rept 36                    /* IRQ 0..35 */
+    .word Default_Handler
+    .endr
+    .word USART1_IRQHandler     /* IRQ 36 */
+    .word USART2_IRQHandler     /* IRQ 37 */
+    .word LPUART1_IRQHandler    /* IRQ 38 */
+    .rept 23                    /* IRQ 39..61 */
     .word Default_Handler
     .endr
 .size g_pfnVectors, . - g_pfnVectors
@@ -92,3 +98,10 @@ Default_Handler:
 .thumb_set PendSV_Handler, Default_Handler
 .weak SysTick_Handler
 .thumb_set SysTick_Handler, Default_Handler
+
+.weak USART1_IRQHandler
+.thumb_set USART1_IRQHandler, Default_Handler
+.weak USART2_IRQHandler
+.thumb_set USART2_IRQHandler, Default_Handler
+.weak LPUART1_IRQHandler
+.thumb_set LPUART1_IRQHandler, Default_Handler

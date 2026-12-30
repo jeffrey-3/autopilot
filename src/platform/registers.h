@@ -184,15 +184,20 @@
 #define USART_CR2_OFFSET      (0x04UL)
 #define USART_BRR_OFFSET      (0x0CUL)
 #define USART_ISR_OFFSET      (0x1CUL)
+#define USART_RDR_OFFSET      (0x24UL)
 #define USART_TDR_OFFSET      (0x28UL)
 #define LPUART_PRESC_OFFSET   (0x2CUL)
 
 #define USART_CR1_UE          (1UL << 0)
 #define USART_CR1_RE          (1UL << 2)
 #define USART_CR1_TE          (1UL << 3)
+#define USART_CR1_RXNEIE      (1UL << 5)
+#define USART_CR1_TXEIE       (1UL << 7)
 
-#define USART_ISR_TXE         (1UL << 7)
+#define USART_ISR_ORE         (1UL << 3)
+#define USART_ISR_RXNE        (1UL << 5)
 #define USART_ISR_TC          (1UL << 6)
+#define USART_ISR_TXE         (1UL << 7)
 
 #define USART_BRR_BRR_Pos     (0U)
 #define USART_BRR_BRR_Msk     (0xFFFFUL << USART_BRR_BRR_Pos)
@@ -206,6 +211,7 @@
 #define USART_CR2(base)       REG32((base) + USART_CR2_OFFSET)
 #define USART_BRR(base)       REG32((base) + USART_BRR_OFFSET)
 #define USART_ISR(base)       REG32((base) + USART_ISR_OFFSET)
+#define USART_RDR(base)       REG32((base) + USART_RDR_OFFSET)
 #define USART_TDR(base)       REG32((base) + USART_TDR_OFFSET)
 #define LPUART_PRESC(base)    REG32((base) + LPUART_PRESC_OFFSET)
 
@@ -318,3 +324,13 @@
 #define SYST_CVR              REG32(SYSTICK_BASE + 0x08UL)
 #define SYST_CSR_ENABLE       (1UL << 0)
 #define SYST_CSR_CLKSOURCE    (1UL << 2)
+
+/* -------------------------------------------------------------------------- */
+/* Cortex-M4 NVIC and STM32WLE5 interrupt numbers (vector slot = 16 + IRQn)    */
+/* -------------------------------------------------------------------------- */
+#define NVIC_BASE             (0xE000E100UL)
+#define NVIC_ISER(n)          REG32(NVIC_BASE + 4UL * (n))
+
+#define USART1_IRQn           (36U) /* verified on STM32WLE5 hardware */
+#define USART2_IRQn           (37U)
+#define LPUART1_IRQn          (38U)

@@ -9,11 +9,14 @@ const Pwm pwm_ls_c(Pwm::Timer::TIM1, 1, Gpio::Port::A, 8, MOTOR_PWM_HZ);
 
 const Gpio led(Gpio::Port::B, 12);
 const Uart uart(Uart::Peripheral::USART2, Gpio::Port::A, 2, Gpio::Port::A, 3, 115200);
+const I2c i2c(Gpio::Port::B, 7, Gpio::Port::B, 8);
+Icm45686 imu(i2c, 0x69);
 
 bool board_init() {
     led.init_output();
 
     bool ok = uart.init();
+    ok = i2c.init() && ok;
 
     // Disable each output immediately after its PWM starts so the gate driver
     // inputs stay off (and the shared TIM16 CCR1 cannot glitch the other pin).

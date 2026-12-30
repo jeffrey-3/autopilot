@@ -25,6 +25,7 @@
     font-weight: 500;
     vertical-align: middle;
   }
+  .tag.ok { background: #14532d; color: #86efac; }
   .bar {
     display: flex;
     flex-wrap: wrap;
@@ -66,7 +67,7 @@
 </head>
 <body>
 <main>
-  <h1>Telemetry <span class="tag">fake data</span></h1>
+  <h1>Telemetry <span class="tag" id="status">offline</span></h1>
   <div class="bar">
     <div>
       <div class="label">IMU temperature</div>
@@ -86,6 +87,7 @@ const cv = document.getElementById("plot");
 const ctx = cv.getContext("2d");
 const tempEl = document.getElementById("temp");
 const btn = document.getElementById("motor");
+const statusEl = document.getElementById("status");
 
 const MAX_POINTS = 300;          // 30 s at 10 Hz
 const WINDOW_MS = 30000;
@@ -111,17 +113,22 @@ function setMotor(on) {
   btn.setAttribute("aria-pressed", String(on));
 }
 
+function setConnected(on) {
+  statusEl.textContent = on ? "connected" : "offline";
+  statusEl.classList.toggle("ok", on);
+}
+
 btn.onclick = async () => {
   btn.disabled = true;
   try {
-    const r = await fetch("/motor", {
+    await fetch("/motor", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ on: !motor }),
     });
-    setMotor((await r.json()).on);
+    // The button updates from the stream after the board echoes its state.
   } catch (e) {
-    // server not reachable; the stream will resync the state
+    // board not reachable; the stream keeps the last known state
   }
   btn.disabled = false;
 };
@@ -130,6 +137,11 @@ const es = new EventSource("/events");
 es.onmessage = (e) => {
   const d = JSON.parse(e.data);
   setMotor(d.motor);
+  setConnected(d.connected);
+  if (d.temp === null) {
+    tempEl.textContent = "--.-";
+    return;
+  }
   tempEl.textContent = d.temp.toFixed(2);
   points.push({ t: performance.now(), temp: d.temp });
   if (points.length > MAX_POINTS) points.shift();

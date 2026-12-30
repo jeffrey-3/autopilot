@@ -6,6 +6,7 @@ namespace {
 
 // User bank 0 direct registers (datasheet DS-000577 section 16.1)
 constexpr uint8_t REG_DATA_START    = 0x00; /* ACCEL_DATA_X1_UI .. TEMP_DATA0_UI (14 bytes) */
+constexpr uint8_t REG_TEMP_START    = 0x0C; /* TEMP_DATA1_UI, TEMP_DATA0_UI (2 bytes) */
 constexpr uint8_t REG_PWR_MGMT0     = 0x10;
 constexpr uint8_t REG_ACCEL_CONFIG0 = 0x1B;
 constexpr uint8_t REG_GYRO_CONFIG0  = 0x1C;
@@ -129,5 +130,14 @@ bool Icm45686::read(Sample& out) const {
     out.gy = static_cast<float>(gy) * (2000.0f / 32768.0f);
     out.gz = static_cast<float>(gz) * (2000.0f / 32768.0f);
     out.temp_c = (static_cast<float>(t) / 128.0f) + 25.0f;
+    return true;
+}
+
+bool Icm45686::read_temperature(float& temp_c) const {
+    uint8_t buf[2];
+    if (!i2c_.read_regs(addr_, REG_TEMP_START, buf, sizeof(buf))) {
+        return false;
+    }
+    temp_c = (static_cast<float>(read_le_i16(buf)) / 128.0f) + 25.0f;
     return true;
 }

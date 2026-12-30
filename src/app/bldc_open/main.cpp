@@ -11,6 +11,16 @@ constexpr uint32_t STEP_START_US = 10000UL;    // first ramp step period
 constexpr uint32_t STEP_MIN_US = 2000UL;       // final step period (500 steps/s)
 constexpr uint32_t STEP_DEC_US = 10UL;         // period decrease per step
 
+// Telemetry link (USART2, 115200 8N1, CR/LF terminated ASCII lines):
+//   PC -> board: "M 1" motor on, "M 0" motor off
+//   board -> PC: "T <degC>" IMU temperature (10 Hz), "M <0|1>" motor state (1 Hz)
+// The UART is interrupt-driven (see platform/uart.cpp): the main loop only
+// moves bytes to and from ring buffers, so UART traffic never stalls timing.
+constexpr uint32_t TEMP_PERIOD_US = 100000UL;   // 10 Hz IMU temperature
+constexpr uint32_t STATE_PERIOD_US = 1000000UL; // 1 Hz motor state report
+constexpr uint32_t IMU_RETRY_US = 1000000UL;    // IMU init retry period
+constexpr uint32_t CMD_MAX = 16;
+
 // SysTick runs from the 4 MHz core clock with a free-running 24-bit counter.
 constexpr uint32_t TICKS_PER_US = 4;
 constexpr uint32_t TIME_MASK = 0x00FFFFFFUL;
@@ -65,24 +75,23 @@ bool reached(uint32_t now, uint32_t deadline) {
     return ((now - deadline) & TIME_MASK) < TIME_HALF;
 }
 
-void wait_until(uint32_t deadline) {
-    while (!reached(now_ticks(), deadline)) {
-    }
-}
-
 void delay_nops_2us() {
     __asm volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop\nnop" :::);
 }
 
-// Turns all outputs off (break-before-make), then switches to the given step:
-// high-side switch PWM on one phase, low-side switch on another, third floating.
-void apply_step(uint8_t step) {
+void outputs_off() {
     (void)pwm_hs_a.set_enabled(false);
     (void)pwm_ls_a.set_enabled(false);
     (void)pwm_hs_b.set_enabled(false);
     (void)pwm_ls_b.set_enabled(false);
     (void)pwm_hs_c.set_enabled(false);
     (void)pwm_ls_c.set_enabled(false);
+}
+
+// Turns all outputs off (break-before-make), then switches to the given step:
+// high-side switch PWM on one phase, low-side switch on another, third floating.
+void apply_step(uint8_t step) {
+    outputs_off();
     delay_nops_2us();
 
     const Step& s = STEPS[step];
@@ -94,6 +103,120 @@ void apply_step(uint8_t step) {
     (void)low_pwm(s.low).update_now();
     (void)high_pwm(s.high).set_enabled(true);
     (void)low_pwm(s.low).set_enabled(true);
+}
+
+enum class MotorState : uint8_t {
+    Off,
+    Align,
+    Ramp,
+};
+
+// Non-blocking open-loop run: align, then ramp step period 10 ms down to 2 ms.
+// update() never waits: all timing is checked against the SysTick time base.
+struct Motor {
+    MotorState state = MotorState::Off;
+    uint8_t step = 0;
+    uint32_t period = 0;
+    uint32_t align_until = 0;
+    uint32_t next_step_at = 0;
+
+    bool is_on() const {
+        return state != MotorState::Off;
+    }
+
+    void start(uint32_t now) {
+        step = 0;
+        apply_step(step);
+        align_until = now + us_to_ticks(ALIGN_US);
+        state = MotorState::Align;
+        led.set();
+    }
+
+    void stop() {
+        outputs_off();
+        state = MotorState::Off;
+        led.clear();
+    }
+
+    void update(uint32_t now) {
+        if (state == MotorState::Align && reached(now, align_until)) {
+            state = MotorState::Ramp;
+            period = us_to_ticks(STEP_START_US);
+            next_step_at = now; // advance to step 1 right away
+        }
+        if (state != MotorState::Ramp || !reached(now, next_step_at)) {
+            return;
+        }
+
+        step = static_cast<uint8_t>((step + 1U) % 6U);
+        apply_step(step);
+
+        // Absolute deadlines keep the commutation rate correct even when an
+        // I2C temperature read delays a step by a fraction of a millisecond.
+        next_step_at += period;
+        if (reached(now, next_step_at + period)) {
+            next_step_at = now + period; // stalled for over a period: drop the misses
+        }
+
+        const uint32_t min_period = us_to_ticks(STEP_MIN_US);
+        const uint32_t dec = us_to_ticks(STEP_DEC_US);
+        if (period > min_period) {
+            period = (period - min_period > dec) ? (period - dec) : min_period;
+        }
+    }
+};
+
+void print_int(const Uart& uart, int32_t value) {
+    char buf[12];
+    uint32_t u = static_cast<uint32_t>(value);
+    if (value < 0) {
+        uart.write_char('-');
+        u = 0U - u;
+    }
+    uint32_t i = sizeof(buf);
+    do {
+        buf[--i] = static_cast<char>('0' + (u % 10U));
+        u /= 10U;
+    } while (u != 0U);
+    while (i < sizeof(buf)) {
+        uart.write_char(buf[i++]);
+    }
+}
+
+void print_fixed2(const Uart& uart, float value) {
+    if (value < 0.0f) {
+        uart.write_char('-');
+        value = -value;
+    }
+    int32_t whole = static_cast<int32_t>(value);
+    int32_t frac = static_cast<int32_t>((value - static_cast<float>(whole)) * 100.0f + 0.5f);
+    if (frac >= 100) {
+        whole += 1;
+        frac -= 100;
+    }
+    print_int(uart, whole);
+    uart.write_char('.');
+    uart.write_char(static_cast<char>('0' + frac / 10));
+    uart.write_char(static_cast<char>('0' + frac % 10));
+}
+
+void send_temp(float temp_c) {
+    uart.write("T ");
+    print_fixed2(uart, temp_c);
+    uart.write("\r\n");
+}
+
+void send_motor(bool on) {
+    uart.write(on ? "M 1\r\n" : "M 0\r\n");
+}
+
+bool parse_motor(const char* cmd, bool& on) {
+    if (cmd[0] == 'M' && cmd[1] == ' ' && (cmd[2] == '0' || cmd[2] == '1') &&
+        cmd[3] == '\0') {
+        on = (cmd[2] == '1');
+        return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -110,27 +233,80 @@ int main(void) {
     SYST_CVR = 0;
     SYST_CSR = SYST_CSR_ENABLE | SYST_CSR_CLKSOURCE;
 
-    uart.write("bldc_open: align 1 s, ramp 10 ms to 2 ms per step, 10 % duty\r\n");
+    uart.write("bldc_open: UART telemetry ready, motor off\r\n");
 
-    uint8_t step = 0;
-    apply_step(step);
+    bool imu_ok = imu.init();
+    uint32_t now = now_ticks();
+    uint32_t next_temp_at = now;
+    uint32_t next_state_at = now + us_to_ticks(STATE_PERIOD_US);
+    uint32_t imu_retry_at = now + us_to_ticks(IMU_RETRY_US);
 
-    // Hold step 0 so the rotor moves to a known position.
-    wait_until(now_ticks() + us_to_ticks(ALIGN_US));
+    Motor motor;
+    char cmd[CMD_MAX];
+    uint32_t cmd_len = 0;
 
-    uint32_t period = us_to_ticks(STEP_START_US);
-    const uint32_t min_period = us_to_ticks(STEP_MIN_US);
-    const uint32_t dec = us_to_ticks(STEP_DEC_US);
+    send_motor(false);
 
     for (;;) {
-        step = static_cast<uint8_t>((step + 1U) % 6U);
-        apply_step(step);
-        led.toggle();
+        now = now_ticks();
 
-        wait_until(now_ticks() + period);
+        // Dashboard commands (bytes come from the UART RX ring: never waits).
+        char c = 0;
+        while (uart.read_char(c)) {
+            if (c == '\r' || c == '\n') {
+                if (cmd_len > 0U) {
+                    cmd[cmd_len] = '\0';
+                    bool on = false;
+                    if (parse_motor(cmd, on)) {
+                        if (on && !motor.is_on()) {
+                            motor.start(now_ticks());
+                        } else if (!on && motor.is_on()) {
+                            motor.stop();
+                        }
+                        send_motor(motor.is_on());
+                    }
+                    cmd_len = 0;
+                }
+            } else if (cmd_len < CMD_MAX - 1U) {
+                cmd[cmd_len++] = c;
+            } else {
+                cmd_len = 0; // overlong line: drop it
+            }
+        }
 
-        if (period > min_period) {
-            period = (period - min_period > dec) ? (period - dec) : min_period;
+        motor.update(now);
+
+        // IMU temperature, 10 Hz.
+        if (reached(now, next_temp_at)) {
+            next_temp_at += us_to_ticks(TEMP_PERIOD_US);
+            if (reached(now, next_temp_at)) {
+                next_temp_at = now + us_to_ticks(TEMP_PERIOD_US);
+            }
+            if (!imu_ok) {
+                // IMU init blocks for tens of ms, so only retry with the motor off.
+                if (!motor.is_on() && reached(now, imu_retry_at)) {
+                    imu_ok = imu.init();
+                    imu_retry_at = now_ticks() + us_to_ticks(IMU_RETRY_US);
+                }
+            }
+            if (imu_ok) {
+                float temp_c = 0.0f;
+                if (imu.read_temperature(temp_c)) {
+                    send_temp(temp_c);
+                } else {
+                    imu_ok = false;
+                    imu_retry_at = now_ticks() + us_to_ticks(IMU_RETRY_US);
+                }
+            }
+        }
+
+        // Motor state report, 1 Hz (keeps the dashboard in sync after restarts).
+        if (reached(now, next_state_at)) {
+            next_state_at += us_to_ticks(STATE_PERIOD_US);
+            if (reached(now, next_state_at)) {
+                next_state_at = now + us_to_ticks(STATE_PERIOD_US);
+            }
+            send_motor(motor.is_on());
         }
     }
 }
