@@ -35,7 +35,7 @@ es.onmessage = (e) => { state = JSON.parse(e.data); };
 // ---- input: mouse = elevons, W/S = throttle, R = reset ----
 let mx = 0, my = 0;                 // mouse offset from center, -1..1
 const keys = Object.create(null);
-let throttle = 0.19;
+let throttle = 0.5;  // launch throttle
 const THROTTLE_RATE = 0.6;          // per second
 const INPUT_PERIOD_MS = 50;
 
@@ -48,7 +48,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === "w" || k === "s") keys[k] = true;
   if (k === "r") {
-    throttle = 0.19;
+    throttle = 0.5;
     fetch("/reset", { method: "POST" }).catch(() => {});
   }
 });
@@ -112,15 +112,18 @@ function clipHalfPlane(poly, h) {
 }
 
 // ---- rendering: first-person view ----
-const SPACING = 25;   // ground grid spacing (m)
-const RANGE = 400;    // grid half-size around the aircraft (m)
-const NEAR = 0.5;     // near clipping distance (m)
+const NEAR = 0.5;  // near clipping distance (m)
 
 function drawGroundGrid(q, px, py, pz) {
-  const x0 = Math.floor((px - RANGE) / SPACING) * SPACING;
-  const x1 = px + RANGE;
-  const y0 = Math.floor((py - RANGE) / SPACING) * SPACING;
-  const y1 = py + RANGE;
+  // Grid spacing and range follow altitude, so the ground stays visible
+  // from a hand launch (1.5 m) up to high altitude.
+  const alt = -pz;
+  const spacing = alt < 20 ? 5 : alt < 150 ? 25 : 100;
+  const range = Math.max(spacing * 16, alt * 8);
+  const x0 = Math.floor((px - range) / spacing) * spacing;
+  const x1 = px + range;
+  const y0 = Math.floor((py - range) / spacing) * spacing;
+  const y1 = py + range;
   ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -141,8 +144,8 @@ function drawGroundGrid(q, px, py, pz) {
     ctx.lineTo(W / 2 + F * b[1] / b[0], H / 2 + F * b[2] / b[0]);
   };
 
-  for (let x = x0; x <= x1; x += SPACING) seg(x, y0, x, y1);
-  for (let y = y0; y <= y1; y += SPACING) seg(x0, y, x1, y);
+  for (let x = x0; x <= x1; x += spacing) seg(x, y0, x, y1);
+  for (let y = y0; y <= y1; y += spacing) seg(x0, y, x1, y);
   ctx.stroke();
 }
 

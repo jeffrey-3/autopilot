@@ -14,9 +14,11 @@ Open http://127.0.0.1:8000 (use `--port N` to change the port).
 - **Mouse**: elevons. Screen center = neutral. Right = roll right, down = pitch up.
   Full deflection at 25% of the smaller screen side from the center.
 - **W / S**: throttle up / down.
-- **R**: reset.
+- **R**: reset to the hand-launch state and set throttle to 50%.
 
-Ground contact resets the aircraft to the initial state and counts a crash.
+Ground contact resets the aircraft to the hand-launch state and counts a crash.
+The hand-launch state: 1.5 m altitude, 13 m/s, 10 degrees nose up, wings level,
+elevons neutral, 50% throttle. Velocity is along the nose.
 
 ## Files
 

@@ -54,10 +54,11 @@ AIRCRAFT = {
     # Elevon servo: max deflection (rad) and first-order lag (s)
     "elevon_max": 0.44,
     "elevon_tau": 0.06,
-    # Initial state
-    "initial_speed": 17.8,
-    "initial_altitude": 60.0,
-    "initial_throttle": 0.19,
+    # Initial state: just after a hand launch (thrown along the nose, nose up)
+    "initial_speed": 13.0,                 # m/s
+    "initial_altitude": 1.5,               # m
+    "initial_pitch": math.radians(10.0),   # rad
+    "initial_throttle": 0.50,
 }
 
 
@@ -97,7 +98,9 @@ class Sim:
         self.t = 0.0
         self.pos = [0.0, 0.0, -p["initial_altitude"]]
         self.vel = [p["initial_speed"], 0.0, 0.0]  # body frame (u, v, w)
-        self.quat = (1.0, 0.0, 0.0, 0.0)           # body -> NED
+        # Hand launch: aircraft released at initial pitch, velocity along the nose
+        half = 0.5 * p["initial_pitch"]
+        self.quat = (math.cos(half), 0.0, math.sin(half), 0.0)  # body -> NED
         self.rates = [0.0, 0.0, 0.0]               # p, q, r (rad/s)
         self.cmd = [0.0, 0.0, p["initial_throttle"]]  # left, right, throttle
         self.elevon = [0.0, 0.0]                   # actual deflection (rad)
