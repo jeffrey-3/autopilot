@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Firmware telemetry dashboard: IMU temperature plot plus BLDC motor toggle.
+"""Firmware telemetry dashboard: temperature, battery voltage and current plots plus BLDC motor toggle.
 
 The STM32 streams data over a serial port (UART). The board and the PC send
 ASCII lines ending in "\\r\\n" at 115200 8N1:
   board -> PC: "T <degC>"   IMU temperature
+               "V <V>"      battery voltage
+               "I <A>"      battery current
                "M <0|1>"    motor state
   PC -> board: "M 1"        motor on
                "M 0"        motor off
@@ -54,7 +56,8 @@ class Link:
 
 lock = threading.Lock()
 stop = threading.Event()
-state = {"temp": None, "motor": False, "connected": False, "seen": 0.0}
+state = {"temp": None, "voltage": None, "current": None,
+         "motor": False, "connected": False, "seen": 0.0}
 link = None
 
 
@@ -92,6 +95,24 @@ def handle_line(raw):
             state["temp"] = round(temp, 2)
             state["connected"] = True
             state["seen"] = time.monotonic()
+    elif line.startswith("V "):
+        try:
+            voltage = float(line[2:])
+        except ValueError:
+            return
+        with lock:
+            state["voltage"] = round(voltage, 2)
+            state["connected"] = True
+            state["seen"] = time.monotonic()
+    elif line.startswith("I "):
+        try:
+            current = float(line[2:])
+        except ValueError:
+            return
+        with lock:
+            state["current"] = round(current, 2)
+            state["connected"] = True
+            state["seen"] = time.monotonic()
     elif line in ("M 0", "M 1"):
         with lock:
             state["motor"] = (line == "M 1")
@@ -117,6 +138,8 @@ def serial_loop():
                 with lock:
                     state["connected"] = False
                     state["temp"] = None
+                    state["voltage"] = None
+                    state["current"] = None
                 stop.wait(1.0)
                 continue
             last_error = None
@@ -141,6 +164,8 @@ def serial_loop():
                 if state["connected"] and time.monotonic() - state["seen"] > STALE_S:
                     state["connected"] = False
                     state["temp"] = None
+                    state["voltage"] = None
+                    state["current"] = None
         except OSError as e:
             with link.lock:
                 link.fd = None
@@ -151,6 +176,8 @@ def serial_loop():
             with lock:
                 state["connected"] = False
                 state["temp"] = None
+                state["voltage"] = None
+                state["current"] = None
             print(f"serial: {link.path} lost: {e} (retrying)", flush=True)
             buf = b""
             stop.wait(1.0)
@@ -183,6 +210,8 @@ class Handler(BaseHTTPRequestHandler):
                     with lock:
                         data = json.dumps({
                             "temp": state["temp"],
+                            "voltage": state["voltage"],
+                            "current": state["current"],
                             "motor": state["motor"],
                             "connected": state["connected"],
                         })

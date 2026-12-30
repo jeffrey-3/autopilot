@@ -13,10 +13,18 @@ constexpr uint32_t STEP_DEC_US = 10UL;         // period decrease per step
 
 // Telemetry link (USART2, 115200 8N1, CR/LF terminated ASCII lines):
 //   PC -> board: "M 1" motor on, "M 0" motor off
-//   board -> PC: "T <degC>" IMU temperature (10 Hz), "M <0|1>" motor state (1 Hz)
+//   board -> PC: "T <degC>" IMU temperature (10 Hz), "V <V>" battery voltage
+//                (10 Hz), "I <A>" battery current (10 Hz), "M <0|1>" motor
+//                state (1 Hz)
 // The UART is interrupt-driven (see platform/uart.cpp): the main loop only
 // moves bytes to and from ring buffers, so UART traffic never stalls timing.
-constexpr uint32_t TEMP_PERIOD_US = 100000UL;   // 10 Hz IMU temperature
+constexpr uint32_t TEMP_PERIOD_US = 100000UL;   // 10 Hz temperature/voltage/current
+
+// Battery sense: PB4 sees Vbat through a 118:18 divider.
+constexpr uint32_t BATTERY_DIV_NUM = 118UL;
+constexpr uint32_t BATTERY_DIV_DEN = 18UL;
+// Current sense: PA15 sees a 1 mOhm shunt amplified 50 V/V -> 50 mV/A.
+constexpr uint32_t CURRENT_MV_PER_A = 50UL;
 constexpr uint32_t STATE_PERIOD_US = 1000000UL; // 1 Hz motor state report
 constexpr uint32_t IMU_RETRY_US = 1000000UL;    // IMU init retry period
 constexpr uint32_t CMD_MAX = 16;
@@ -200,10 +208,14 @@ void print_fixed2(const Uart& uart, float value) {
     uart.write_char(static_cast<char>('0' + frac % 10));
 }
 
-void send_temp(float temp_c) {
-    uart.write("T ");
-    print_fixed2(uart, temp_c);
+void send_value(const char* tag, float value) {
+    uart.write(tag);
+    print_fixed2(uart, value);
     uart.write("\r\n");
+}
+
+void send_temp(float temp_c) {
+    send_value("T ", temp_c);
 }
 
 void send_motor(bool on) {
@@ -297,6 +309,20 @@ int main(void) {
                     imu_ok = false;
                     imu_retry_at = now_ticks() + us_to_ticks(IMU_RETRY_US);
                 }
+            }
+
+            uint32_t mv = 0U;
+            if (adc_battery.read_mv(mv)) {
+                const uint32_t battery_mv =
+                    (mv * BATTERY_DIV_NUM + BATTERY_DIV_DEN / 2UL) / BATTERY_DIV_DEN;
+                send_value("V ", static_cast<float>(battery_mv) / 1000.0f);
+            } else {
+                (void)adc_battery.init();
+            }
+            if (adc_current.read_mv(mv)) {
+                send_value("I ", static_cast<float>(mv) / static_cast<float>(CURRENT_MV_PER_A));
+            } else {
+                (void)adc_current.init();
             }
         }
 

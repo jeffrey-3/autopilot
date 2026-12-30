@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/chip/icm45686.h"
+#include "platform/adc.h"
 #include "platform/gpio.h"
 #include "platform/i2c.h"
 #include "platform/pwm.h"
@@ -21,6 +22,8 @@ extern const Gpio led;         // PB12 status LED
 extern const Uart uart;        // USART2 on PA2 (TX) / PA3 (RX), 115200 8N1
 extern const I2c i2c;          // I2C1 on PB7 (SDA) / PB8 (SCL), 100 kHz
 extern Icm45686 imu;           // ICM45686 at I2C address 0x69
+extern const Adc adc_battery;  // PB4 (ADC1_IN3) battery voltage divider
+extern const Adc adc_current;  // PA15 (ADC1_IN11) current shunt amplifier
 
 // Initializes the board peripherals and leaves all gate-driver inputs off.
 // Returns false if any peripheral configuration fails.
