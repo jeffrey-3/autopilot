@@ -49,6 +49,11 @@ public:
     // the output is invalid or no edge occurs before an internal timeout.
     bool wait_high_start() const;
 
+    // Non-blocking check: true while the output is in its high phase with at
+    // least min_remaining_ticks (4 MHz timer ticks, 0.25 us each) left before
+    // the falling edge. Used to start an ADC sample inside the PWM on-time.
+    bool on_time_active(uint32_t min_remaining_ticks) const;
+
 private:
     Timer timer_;
     uint8_t channel_;

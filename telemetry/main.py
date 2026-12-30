@@ -6,6 +6,7 @@ ASCII lines ending in "\\r\\n" at 115200 8N1:
   board -> PC: "T <degC>"   IMU temperature
                "V <V>"      battery voltage
                "I <A>"      battery current
+               "Z <n>"      BEMF zero-cross detections per second
                "M <0|1>"    motor state
   PC -> board: "M 1"        motor on
                "M 0"        motor off
@@ -56,7 +57,7 @@ class Link:
 
 lock = threading.Lock()
 stop = threading.Event()
-state = {"temp": None, "voltage": None, "current": None,
+state = {"temp": None, "voltage": None, "current": None, "zcps": None,
          "motor": False, "connected": False, "seen": 0.0}
 link = None
 
@@ -113,6 +114,15 @@ def handle_line(raw):
             state["current"] = round(current, 2)
             state["connected"] = True
             state["seen"] = time.monotonic()
+    elif line.startswith("Z "):
+        try:
+            zcps = float(line[2:])
+        except ValueError:
+            return
+        with lock:
+            state["zcps"] = round(zcps, 2)
+            state["connected"] = True
+            state["seen"] = time.monotonic()
     elif line in ("M 0", "M 1"):
         with lock:
             state["motor"] = (line == "M 1")
@@ -140,6 +150,7 @@ def serial_loop():
                     state["temp"] = None
                     state["voltage"] = None
                     state["current"] = None
+                    state["zcps"] = None
                 stop.wait(1.0)
                 continue
             last_error = None
@@ -166,6 +177,7 @@ def serial_loop():
                     state["temp"] = None
                     state["voltage"] = None
                     state["current"] = None
+                    state["zcps"] = None
         except OSError as e:
             with link.lock:
                 link.fd = None
@@ -178,6 +190,7 @@ def serial_loop():
                 state["temp"] = None
                 state["voltage"] = None
                 state["current"] = None
+                state["zcps"] = None
             print(f"serial: {link.path} lost: {e} (retrying)", flush=True)
             buf = b""
             stop.wait(1.0)
@@ -212,6 +225,7 @@ class Handler(BaseHTTPRequestHandler):
                             "temp": state["temp"],
                             "voltage": state["voltage"],
                             "current": state["current"],
+                            "zcps": state["zcps"],
                             "motor": state["motor"],
                             "connected": state["connected"],
                         })

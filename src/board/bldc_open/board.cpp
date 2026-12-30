@@ -13,6 +13,9 @@ const I2c i2c(Gpio::Port::B, 7, Gpio::Port::B, 8);
 Icm45686 imu(i2c, 0x69);
 const Adc adc_battery(Gpio::Port::B, 4);
 const Adc adc_current(Gpio::Port::A, 15);
+const Adc adc_phase_a(Gpio::Port::B, 3);
+const Adc adc_phase_b(Gpio::Port::A, 12);
+const Adc adc_phase_c(Gpio::Port::B, 2);
 
 bool board_init() {
     led.init_output();
@@ -21,6 +24,11 @@ bool board_init() {
     ok = i2c.init() && ok;
     ok = adc_battery.init() && ok;
     ok = adc_current.init() && ok;
+    // Phase voltages are sampled inside the PWM on-time: use the fast SMP2
+    // group (12.5 ADC cycles) so one conversion fits in the on-time.
+    ok = adc_phase_a.init(Adc::SampleTime::Cycles12_5, true) && ok;
+    ok = adc_phase_b.init(Adc::SampleTime::Cycles12_5, true) && ok;
+    ok = adc_phase_c.init(Adc::SampleTime::Cycles12_5, true) && ok;
 
     // Disable each output immediately after its PWM starts so the gate driver
     // inputs stay off (and the shared TIM16 CCR1 cannot glitch the other pin).

@@ -123,7 +123,7 @@ bool convert_channel(uint8_t channel, uint16_t& raw) {
 
 } // namespace
 
-bool Adc::init(SampleTime sample_time) const {
+bool Adc::init(SampleTime sample_time, bool fast_group) const {
     const uint32_t base = port_base(port_);
     if (channel_ < 0 || base == 0U) {
         return false;
@@ -165,7 +165,20 @@ bool Adc::init(SampleTime sample_time) const {
     // CHSELRMOD = 0 (bit per channel in CHSELR), DMA and AUTOFF disabled.
     ADC1_CFGR1 = 0;
     ADC1_CFGR2 = 0; /* asynchronous clock, no additional prescaling */
-    ADC1_SMPR  = static_cast<uint32_t>(sample_time);
+
+    // Map this channel to SMP1 (slow) or SMP2 (fast). Keep the other group and
+    // the other channels' selections so slow and fast channels can coexist.
+    uint32_t smpr = ADC1_SMPR;
+    const uint32_t sel_bit = 1UL << (ADC_SMPR_SMPSEL_Pos + static_cast<uint32_t>(channel_));
+    if (fast_group) {
+        smpr = (smpr & ~ADC_SMPR_SMP2_MASK) |
+               (static_cast<uint32_t>(sample_time) << ADC_SMPR_SMP2_Pos);
+        smpr |= sel_bit;
+    } else {
+        smpr = (smpr & ~ADC_SMPR_SMP1_MASK) | static_cast<uint32_t>(sample_time);
+        smpr &= ~sel_bit;
+    }
+    ADC1_SMPR = smpr;
 
     ADC1_CCR = (ADC1_CCR & ~ADC_CCR_PRESC_MASK) | ADC_CCR_VREFEN;
     delay_us(20); /* VREFINT startup (~12 us required) */

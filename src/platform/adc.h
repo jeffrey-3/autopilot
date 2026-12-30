@@ -46,9 +46,11 @@ public:
 
     // Configures the selected pin as analog input, enables ADC1 clock (from
     // HSI16) and voltage regulator, runs self-calibration, enables ADC and
-    // turns on the VREFINT measurement path. `sample_time` applies to all
-    // channels. Returns false if the pin is invalid or a step times out.
-    bool init(SampleTime sample_time = SampleTime::Cycles160_5) const;
+    // turns on the VREFINT measurement path. `sample_time` is applied to this
+    // channel's sampling group: false uses SMP1 (default slow group, also used
+    // by VREFINT), true uses SMP2 (fast group). The two groups can coexist.
+    // Returns false if the pin is invalid or a step times out.
+    bool init(SampleTime sample_time = SampleTime::Cycles160_5, bool fast_group = false) const;
 
     // Selects the bound channel in CHSELR and waits until the new selection is
     // applied. Call before start_conversion().

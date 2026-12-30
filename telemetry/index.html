@@ -85,6 +85,10 @@
         <div class="label">Battery current</div>
         <div class="value"><span id="current">--.--</span><small>A</small></div>
       </div>
+      <div>
+        <div class="label">BEMF zero crossings</div>
+        <div class="value"><span id="zcps">--.--</span><small>/s</small></div>
+      </div>
     </div>
     <div class="motor">
       <div class="label">BLDC motor</div>
@@ -103,6 +107,10 @@
     <div class="graph-title">Battery current (A)</div>
     <canvas id="plot-curr" class="plot"></canvas>
   </div>
+  <div class="graph">
+    <div class="graph-title">BEMF zero-cross detections (/s)</div>
+    <canvas id="plot-zc" class="plot"></canvas>
+  </div>
 </main>
 <script>
 "use strict";
@@ -113,6 +121,7 @@ const valueEls = {
   temp: document.getElementById("temp"),
   voltage: document.getElementById("voltage"),
   current: document.getElementById("current"),
+  zcps: document.getElementById("zcps"),
 };
 
 const MAX_POINTS = 300;          // 30 s at 10 Hz
@@ -133,6 +142,11 @@ const plots = [
     canvas: document.getElementById("plot-curr"),
     key: "current", color: "#f59e0b", unit: "A",
     points: [], fixed: { min: -5, max: 30, step: 5 },
+  },
+  {
+    canvas: document.getElementById("plot-zc"),
+    key: "zcps", color: "#c084fc", unit: "/s",
+    points: [], zero: true, digits: 1,
   },
 ];
 
@@ -190,7 +204,7 @@ es.onmessage = (e) => {
       valueEls[p.key].textContent = "--.--";
       continue;
     }
-    valueEls[p.key].textContent = v.toFixed(2);
+    valueEls[p.key].textContent = v.toFixed(p.digits ?? 2);
     p.points.push({ t: now, v: v });
     if (p.points.length > MAX_POINTS) p.points.shift();
   }

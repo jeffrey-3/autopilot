@@ -242,6 +242,16 @@ bool Pwm::update_now() const {
     return true;
 }
 
+bool Pwm::on_time_active(uint32_t min_remaining_ticks) const {
+    const uint32_t base = timer_base(timer_);
+    if (base == 0U || channel_ < 1U || channel_ > 4U) {
+        return false;
+    }
+    const uint32_t ccr = TIM_CCR(base, channel_) & 0xFFFFUL;
+    const uint32_t cnt = TIM_CNT(base) & 0xFFFFUL;
+    return cnt < ccr && (ccr - cnt) >= min_remaining_ticks;
+}
+
 bool Pwm::wait_high_start() const {
     const uint32_t base = timer_base(timer_);
     if (base == 0U || channel_ < 1U || channel_ > 4U) {

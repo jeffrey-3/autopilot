@@ -299,6 +299,10 @@
 
 /* CFGR2 CKMODE = 00 selects the asynchronous kernel clock (RCC ADCSEL). */
 
+#define ADC_SMPR_SMP1_MASK    (0x7UL)
+#define ADC_SMPR_SMP2_Pos     (4U)
+#define ADC_SMPR_SMP2_MASK    (0x7UL << ADC_SMPR_SMP2_Pos)
+#define ADC_SMPR_SMPSEL_Pos   (8U) /* SMPSEL[channel]: 0 = SMP1, 1 = SMP2 */
 #define ADC_SMPR_SMP1_MAX     (7UL) /* 160.5 ADC clock cycles */
 
 #define ADC_CCR_PRESC_MASK    (0xFUL << 18) /* asynchronous clock prescaler */
