@@ -3,7 +3,7 @@
 
 namespace {
 
-constexpr uint16_t THROTTLE_PERMILLE = 100; // 10 % duty on the high side
+constexpr uint16_t THROTTLE_PERMILLE = 200; // 20 % duty on the high side
 
 // Open-loop timing. The rotor is not sensed at all.
 constexpr uint32_t ALIGN_US = 1000000UL;       // 1 s rotor alignment
