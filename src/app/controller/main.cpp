@@ -62,6 +62,15 @@ int main(void) {
 
     uart.write("controller: UART telemetry ready\r\n");
 
+    const bool bt_ok = esp_at.enable_bluetooth();
+    if (bt_ok) {
+        uart.write("ESP32: BLE advertising, waiting for PC\r\n");
+    } else {
+        uart.write("ESP32: BLE init failed\r\n");
+    }
+    bool spp_ready = false;
+    uint32_t loops = 0;
+
     for (;;) {
         led.toggle();
 
@@ -91,6 +100,20 @@ int main(void) {
             send_value(uart, "RBTN ", right_button.read() ? 0U : 1U);
         } else {
             uart.write("input read error\r\n");
+        }
+
+        // ESP32 link (USART1 on PB6 TX / PB7 RX): enter BLE SPP transparent
+        // mode once the PC connects and enables notifications, then send
+        // hello world over Bluetooth.
+        if (bt_ok && !spp_ready && (loops % 10U) == 0U) {
+            spp_ready = esp_at.enter_spp();
+            if (spp_ready) {
+                uart.write("ESP32: BLE SPP ready\r\n");
+            }
+        }
+        ++loops;
+        if (spp_ready) {
+            esp_at.write("hello world\r\n");
         }
 
         delay_us(REPORT_PERIOD_US);

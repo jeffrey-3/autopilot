@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/chip/esp_at.h"
 #include "platform/adc.h"
 #include "platform/gpio.h"
 #include "platform/uart.h"
@@ -7,6 +8,8 @@
 // Controller board peripherals (STM32WLE5CC)
 extern const Gpio led;          // PB12 status LED
 extern const Uart uart;         // USART2 on PA2 (TX) / PA3 (RX), 115200 8N1
+extern const Uart uart_esp32;   // USART1 on PB6 (TX) / PB7 (RX), 115200 8N1, ESP32 AT firmware
+extern const EspAt esp_at;      // ESP-AT Bluetooth LE driver on uart_esp32
 extern const Adc adc_throttle;  // PA10 (ADC1_IN6) throttle slider potentiometer
 extern const Adc adc_joy_x;     // PB2  (ADC1_IN4) thumbstick X potentiometer
 extern const Adc adc_joy_y;     // PB3  (ADC1_IN2) thumbstick Y potentiometer
