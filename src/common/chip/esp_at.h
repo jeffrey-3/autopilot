@@ -19,11 +19,13 @@ public:
     // time to finish booting. Returns true on success.
     bool init() const;
 
-    // Configures the ESP32 over AT commands:
+    // Configures the ESP32 over AT commands (after a reset to clear any
+    // state left by a previous controller run):
+    //   AT+RST                  reset the module, wait for "ready"
     //   AT+BLEINIT=2            Bluetooth LE server
     //   AT+BLEGATTSSRVCRE       create GATT services
     //   AT+BLEGATTSSRVSTART     start GATT services
-    //   AT+BLESPPCFG=1,1,7,1,5  TX = char 7 (notify), RX = char 5 (write)
+    //   AT+BLESPPCFG=1,1,6,1,5  TX = char 6 (0xC305 notify), RX = char 5
     //   AT+BLEADVDATA=...       advertise the name "ESP-AT" and service 0xA002
     //   AT+BLEADVSTART          start advertising
     // Returns false if any command fails or returns ERROR.
@@ -44,6 +46,7 @@ public:
 private:
     bool command(const char* cmd, uint32_t timeout_ms) const;
     bool wait_ok(uint32_t timeout_ms) const;
+    bool wait_ready(uint32_t timeout_ms) const;
     void drain_rx() const;
 
     const Uart& uart_;
