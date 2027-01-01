@@ -9,6 +9,8 @@ namespace {
 //                "JX <n>"     thumbstick X potentiometer, raw 12-bit ADC code
 //                "JY <n>"     thumbstick Y potentiometer, raw 12-bit ADC code
 //                "BTN <0|1>"  thumbstick button, 1 = pressed (PA6 pulled low)
+//                "LBTN <0|1>" left button, 1 = pressed (PA11 pulled low)
+//                "RBTN <0|1>" right button, 1 = pressed (PA1 pulled low)
 constexpr uint32_t REPORT_PERIOD_US = 100000UL; // 10 Hz telemetry report
 
 // SysTick runs from the 4 MHz core clock with a free-running 24-bit counter.
@@ -85,6 +87,8 @@ int main(void) {
             send_value(uart, "JX ", joy_x);
             send_value(uart, "JY ", joy_y);
             send_value(uart, "BTN ", button.read() ? 0U : 1U);
+            send_value(uart, "LBTN ", left_button.read() ? 0U : 1U);
+            send_value(uart, "RBTN ", right_button.read() ? 0U : 1U);
         } else {
             uart.write("input read error\r\n");
         }

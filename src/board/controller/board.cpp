@@ -6,10 +6,14 @@ const Adc adc_throttle(Gpio::Port::A, 10);
 const Adc adc_joy_x(Gpio::Port::B, 2);
 const Adc adc_joy_y(Gpio::Port::B, 3);
 const Gpio button(Gpio::Port::A, 6);
+const Gpio left_button(Gpio::Port::A, 11);
+const Gpio right_button(Gpio::Port::A, 1);
 
 bool board_init() {
     led.init_output();
     button.init_input_pullup();
+    left_button.init_input_pullup();
+    right_button.init_input_pullup();
 
     bool ok = uart.init();
     ok = adc_throttle.init() && ok;
