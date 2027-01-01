@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controller dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #0f172a;
+    color: #e5e7eb;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { margin: 0 0 20px; font-size: 20px; font-weight: 600; }
+  .tag {
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 500;
+    vertical-align: middle;
+  }
+  .tag.ok { background: #14532d; color: #86efac; }
+  .link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  select, button {
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #1e293b;
+    color: #e5e7eb;
+    font: inherit;
+    font-size: 14px;
+  }
+  select { flex: 1 1 280px; min-width: 0; padding: 0 10px; }
+  button { padding: 0 18px; font-weight: 600; cursor: pointer; }
+  button:hover { border-color: #94a3b8; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  #connect { min-width: 120px; }
+  #connect.on { background: #15803d; border-color: #22c55e; color: #f0fdf4; }
+  .detail { margin: -10px 0 20px; color: #94a3b8; font-size: 13px; min-height: 17px; }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .values { display: flex; flex-wrap: wrap; gap: 24px; }
+  .label { color: #94a3b8; font-size: 13px; margin-bottom: 6px; }
+  .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .state {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #1e293b;
+    color: #94a3b8;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .state.on { background: #15803d; border-color: #22c55e; color: #f0fdf4; }
+  .graph { margin-bottom: 18px; }
+  .graph-title { color: #94a3b8; font-size: 13px; margin-bottom: 6px; }
+  canvas.plot {
+    display: block;
+    width: 100%;
+    height: 190px;
+    background: #111c33;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Controller <span class="tag" id="status">offline</span></h1>
+  <div class="link">
+    <select id="device" aria-label="Bluetooth device">
+      <option value="">scanning...</option>
+    </select>
+    <button id="refresh" type="button">Scan</button>
+    <button id="connect" type="button" disabled>Connect</button>
+  </div>
+  <div class="detail" id="detail"></div>
+  <div class="bar">
+    <div class="values">
+      <div>
+        <div class="label">Throttle</div>
+        <div class="value" id="thr">--</div>
+      </div>
+      <div>
+        <div class="label">Joystick X</div>
+        <div class="value" id="jx">--</div>
+      </div>
+      <div>
+        <div class="label">Joystick Y</div>
+        <div class="value" id="jy">--</div>
+      </div>
+    </div>
+    <div>
+      <div class="label">Buttons</div>
+      <div style="display:flex; gap:8px;">
+        <span class="state" id="btn">BTN</span>
+        <span class="state" id="lbtn">LBTN</span>
+        <span class="state" id="rbtn">RBTN</span>
+      </div>
+    </div>
+  </div>
+  <div class="graph">
+    <div class="graph-title">Throttle (ADC code)</div>
+    <canvas id="plot-thr" class="plot"></canvas>
+  </div>
+  <div class="graph">
+    <div class="graph-title">Joystick X (ADC code)</div>
+    <canvas id="plot-jx" class="plot"></canvas>
+  </div>
+  <div class="graph">
+    <div class="graph-title">Joystick Y (ADC code)</div>
+    <canvas id="plot-jy" class="plot"></canvas>
+  </div>
+</main>
+<script>
+"use strict";
+
+const selectEl = document.getElementById("device");
+const refreshBtn = document.getElementById("refresh");
+const connectBtn = document.getElementById("connect");
+const statusEl = document.getElementById("status");
+const detailEl = document.getElementById("detail");
+const valueEls = {
+  thr: document.getElementById("thr"),
+  jx: document.getElementById("jx"),
+  jy: document.getElementById("jy"),
+};
+const buttonEls = {
+  btn: document.getElementById("btn"),
+  lbtn: document.getElementById("lbtn"),
+  rbtn: document.getElementById("rbtn"),
+};
+
+const MAX_POINTS = 300;          // 30 s at 10 Hz
+const WINDOW_MS = 30000;
+
+const plots = [
+  { canvas: document.getElementById("plot-thr"), key: "thr", color: "#4ade80", unit: "", points: [], zero: true },
+  { canvas: document.getElementById("plot-jx"), key: "jx", color: "#60a5fa", unit: "", points: [], zero: true },
+  { canvas: document.getElementById("plot-jy"), key: "jy", color: "#f59e0b", unit: "", points: [], zero: true },
+];
+
+let device = null;        // device address the backend is using
+let scanning = false;
+let dpr = 1;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  for (const p of plots) {
+    const r = p.canvas.getBoundingClientRect();
+    p.canvas.width = Math.max(1, Math.round(r.width * dpr));
+    p.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    p.ctx = p.canvas.getContext("2d");
+  }
+  draw();
+}
+window.addEventListener("resize", resize);
+
+function setConnected(on) {
+  statusEl.textContent = on ? "connected" : "offline";
+  statusEl.classList.toggle("ok", on);
+}
+
+function updateButton() {
+  connectBtn.textContent = device ? "Disconnect" : "Connect";
+  connectBtn.classList.toggle("on", Boolean(device));
+  connectBtn.disabled = !device && !selectEl.value;
+}
+
+function renderDevices(d) {
+  const options = d.devices || [];
+  const keep = selectEl.value || (device || "");
+  selectEl.innerHTML = "";
+  if (options.length === 0) {
+    const o = document.createElement("option");
+    o.value = "";
+    o.textContent = d.busy ? "scanning..." : "no devices found";
+    selectEl.appendChild(o);
+  } else {
+    for (const dev of options) {
+      const o = document.createElement("option");
+      o.value = dev.address;
+      o.textContent = dev.address + "  " + (dev.name || "(no name)");
+      if (dev.address === keep) o.selected = true;
+      selectEl.appendChild(o);
+    }
+  }
+  updateButton();
+}
+
+async function pollDevices() {
+  if (scanning) return;
+  scanning = true;
+  refreshBtn.disabled = true;
+  try {
+    while (true) {
+      const res = await fetch("/devices");
+      const d = await res.json();
+      renderDevices(d);
+      detailEl.textContent = d.busy ? "scanning for Bluetooth devices..." : "";
+      if (!d.busy) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  } catch (e) {
+    detailEl.textContent = "cannot reach backend";
+  } finally {
+    scanning = false;
+    refreshBtn.disabled = false;
+  }
+}
+
+async function startScan() {
+  try {
+    await fetch("/devices?scan=1");
+  } catch (e) {
+    detailEl.textContent = "cannot reach backend";
+    return;
+  }
+  pollDevices();
+}
+
+refreshBtn.onclick = () => startScan();
+
+selectEl.onchange = () => updateButton();
+
+connectBtn.onclick = async () => {
+  connectBtn.disabled = true;
+  try {
+    if (device) {
+      await fetch("/disconnect", { method: "POST" });
+    } else if (selectEl.value) {
+      await fetch("/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: selectEl.value }),
+      });
+    }
+  } catch (e) {
+    detailEl.textContent = "cannot reach backend";
+  }
+  updateButton();
+};
+
+const es = new EventSource("/events");
+es.onmessage = (e) => {
+  const d = JSON.parse(e.data);
+  device = d.device;
+  setConnected(d.connected);
+  if (d.status) detailEl.textContent = d.status;
+  updateButton();
+  const now = performance.now();
+  for (const p of plots) {
+    const v = d[p.key];
+    if (v === null || v === undefined) {
+      valueEls[p.key].textContent = "--";
+      continue;
+    }
+    valueEls[p.key].textContent = String(v);
+    p.points.push({ t: now, v: v });
+    if (p.points.length > MAX_POINTS) p.points.shift();
+  }
+  for (const key of Object.keys(buttonEls)) {
+    const v = d[key];
+    const el = buttonEls[key];
+    el.classList.toggle("on", v === true);
+    el.textContent = key.toUpperCase() + (v === true ? " pressed" : v === false ? " released" : "");
+  }
+  draw();
+};
+
+function niceStep(rough) {
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  const n = rough / mag;
+  let m = 10;
+  if (n <= 1) m = 1;
+  else if (n <= 2) m = 2;
+  else if (n <= 5) m = 5;
+  return m * mag;
+}
+
+function rangeFor(p) {
+  let lo = Infinity, hi = -Infinity;
+  for (const pt of p.points) {
+    if (pt.v < lo) lo = pt.v;
+    if (pt.v > hi) hi = pt.v;
+  }
+  if (!isFinite(lo)) { lo = 0; hi = 4095; }
+  if (p.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (hi - lo < 1e-9) {
+    const pad = Math.max(Math.abs(hi) * 0.05, 0.5);
+    lo -= pad;
+    hi += pad;
+  } else {
+    const pad = (hi - lo) * 0.1;
+    lo -= pad;
+    hi += pad;
+  }
+  if (p.zero) lo = Math.max(lo, 0);
+  hi = Math.min(hi, 4095);
+  const step = niceStep((hi - lo) / 4);
+  return {
+    min: Math.floor(lo / step) * step,
+    max: Math.ceil(hi / step) * step,
+    step: step,
+  };
+}
+
+function drawPlot(p) {
+  const ctx = p.ctx;
+  const W = p.canvas.width / dpr, H = p.canvas.height / dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const L = 58, R = 14, T = 12, B = 26;
+  const pw = W - L - R, ph = H - T - B;
+  const now = performance.now();
+  const x = (t) => L + pw * (1 - (now - t) / WINDOW_MS);
+  const r = rangeFor(p);
+  const y = (v) => T + ph * (1 - (v - r.min) / (r.max - r.min));
+
+  // Grid and labels
+  ctx.font = "11px ui-monospace, monospace";
+  ctx.fillStyle = "#94a3b8";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+  ctx.lineWidth = 1;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "right";
+  const dec = Math.max(0, Math.min(3, -Math.floor(Math.log10(r.step) + 1e-9)));
+  const ticks = Math.round((r.max - r.min) / r.step);
+  for (let i = 0; i <= ticks; i++) {
+    const v = r.min + i * r.step;
+    const gy = Math.round(y(v)) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(L, gy);
+    ctx.lineTo(W - R, gy);
+    ctx.stroke();
+    ctx.fillText(v.toFixed(dec) + (p.unit ? " " + p.unit : ""), L - 8, gy);
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (let s = 30; s >= 0; s -= 10) {
+    const gx = Math.round(L + pw * (1 - s / 30)) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, T);
+    ctx.lineTo(gx, T + ph);
+    ctx.stroke();
+    ctx.fillText(s === 0 ? "now" : "-" + s + " s", gx, T + ph + 8);
+  }
+
+  if (p.points.length === 0) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("waiting for controller data...", L + pw / 2, T + ph / 2);
+    return;
+  }
+
+  // Data line, clipped to the plot area
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L, T, pw, ph);
+  ctx.clip();
+  ctx.strokeStyle = p.color;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  p.points.forEach((pt, i) => {
+    const px = x(pt.t), py = y(pt.v);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  ctx.restore();
+
+  // Newest sample
+  const last = p.points[p.points.length - 1];
+  if (last.t >= now - WINDOW_MS) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(x(last.t), y(last.v), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function draw() {
+  for (const p of plots) drawPlot(p);
+}
+
+resize();
+startScan();
+</script>
+</body>
+</html>
