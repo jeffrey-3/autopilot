@@ -2,9 +2,8 @@
 """View Bluetooth LE data from the controller.
 
 The STM32 controller talks to an ESP32 running ESP-AT firmware. The ESP32
-advertises as "ESP-AT" and sends data (for example "hello world") as
-Bluetooth LE notifications on characteristic 0xC305 (notify) of service
-0xA002.
+advertises as "ESP-AT" and sends data (for example "THR 3") as Bluetooth LE
+notifications on characteristic 0xC305 (notify) of service 0xA002.
 
 Needs the bleak library:  pip install bleak
 
@@ -76,9 +75,14 @@ async def run(args):
             async with BleakClient(device, disconnected_callback=on_disconnect) as client:
                 print(f"ble: connected to {device}", flush=True)
 
+                pending = ""
+
                 def on_data(_char, data):
-                    text = data.decode("ascii", "replace").rstrip("\r\n")
-                    print(f"{time.strftime('%H:%M:%S')} {text}", flush=True)
+                    nonlocal pending
+                    pending += data.decode("ascii", "replace")
+                    while "\n" in pending:
+                        line, pending = pending.split("\n", 1)
+                        print(f"{time.strftime('%H:%M:%S')} {line.rstrip(chr(13))}", flush=True)
 
                 await client.start_notify(char_uuid, on_data)
                 print(f"ble: listening on {char_uuid}", flush=True)
