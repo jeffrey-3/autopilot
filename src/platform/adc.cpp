@@ -1,5 +1,6 @@
 #include "platform/adc.h"
 
+#include "platform/clock.h"
 #include "platform/registers.h"
 
 namespace {
@@ -21,16 +22,8 @@ constexpr uint32_t ADC_FULL_SCALE  = 4095UL; /* 12-bit full-scale code (ST conve
 
 constexpr uint32_t POLL_TIMEOUT = 100000UL;
 
-// Coarse busy-wait calibrated for the 4 MHz MSI core clock (~1.1 us per requested us).
 void delay_us(uint32_t us) {
-    uint32_t count = us + (us / 2U);
-    __asm volatile(
-        "1:\n"
-        "subs %0, %0, #1\n"
-        "bne 1b\n"
-        : "+r"(count)
-        :
-        : "cc");
+    clock_delay_us(us);
 }
 
 bool wait_cr_clear(uint32_t mask) {

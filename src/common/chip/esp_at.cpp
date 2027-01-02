@@ -1,20 +1,12 @@
 #include "common/chip/esp_at.h"
 
+#include "platform/clock.h"
 #include "platform/uart.h"
 
 namespace {
 
-// Coarse busy-wait calibrated for the 4 MHz MSI core clock (same as the other
-// chip drivers; no timer is configured by this driver).
 void delay_us(uint32_t us) {
-    uint32_t count = us + (us / 2U);
-    __asm volatile(
-        "1:\n"
-        "subs %0, %0, #1\n"
-        "bne 1b\n"
-        : "+r"(count)
-        :
-        : "cc");
+    clock_delay_us(us);
 }
 
 constexpr uint32_t AT_TIMEOUT_MS = 500UL;

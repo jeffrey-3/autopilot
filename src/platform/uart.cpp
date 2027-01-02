@@ -1,14 +1,12 @@
 #include "platform/uart.h"
 
+#include "platform/clock.h"
 #include "platform/registers.h"
 
 namespace {
 
 constexpr uint32_t AF7_USART = 7UL;
 constexpr uint32_t AF8_LPUART = 8UL;
-
-// MSI runs at 4 MHz out of reset; AHB and APB1/APB2 prescalers are /1.
-constexpr uint32_t KERNEL_CLOCK_HZ = 4000000UL;
 
 // Interrupt-driven ring buffers, one set per UART peripheral so several UARTs
 // can run at the same time. The main loop only moves bytes to and from these
@@ -187,17 +185,19 @@ bool Uart::init() const {
         return false;
     }
 
+    // AHB and APB1/APB2 prescalers are /1, so the kernel clock is SYSCLK.
+    const uint32_t kernel_clock_hz = clock_sysclk_hz();
     const uint32_t af = (peripheral_ == Peripheral::LPUART1) ? AF8_LPUART : AF7_USART;
     uint32_t brr = 0;
     if (peripheral_ == Peripheral::LPUART1) {
         // LPUARTDIV = 256 * f_ck / baud; BRR must be >= 0x300 and fit in 20 bits
         // (which also enforces RM0461's f_ck in [3*baud .. 4096*baud] window).
-        brr = (256UL * KERNEL_CLOCK_HZ + baud_rate_ / 2U) / baud_rate_;
+        brr = (256UL * kernel_clock_hz + baud_rate_ / 2U) / baud_rate_;
         if (brr < LPUART_BRR_MIN || brr > (LPUART_BRR_BRR_Msk >> LPUART_BRR_BRR_Pos)) {
             return false;
         }
     } else {
-        brr = (KERNEL_CLOCK_HZ + baud_rate_ / 2U) / baud_rate_;
+        brr = (kernel_clock_hz + baud_rate_ / 2U) / baud_rate_;
         if (brr == 0U || brr > (USART_BRR_BRR_Msk >> USART_BRR_BRR_Pos)) {
             return false;
         }

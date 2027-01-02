@@ -1,5 +1,7 @@
 #include "board/controller/board.h"
 
+#include "platform/clock.h"
+
 const Gpio led(Gpio::Port::B, 12);
 const Uart uart(Uart::Peripheral::USART2, Gpio::Port::A, 2, Gpio::Port::A, 3, 115200);
 const Uart uart_esp32(Uart::Peripheral::USART1, Gpio::Port::B, 6, Gpio::Port::B, 7, 115200);
@@ -12,6 +14,8 @@ const Gpio left_button(Gpio::Port::A, 11);
 const Gpio right_button(Gpio::Port::A, 1);
 
 bool board_init() {
+    const bool clock_ok = clock_init_hse32();
+
     led.init_output();
     button.init_input_pullup();
     left_button.init_input_pullup();
@@ -22,5 +26,5 @@ bool board_init() {
     ok = adc_throttle.init() && ok;
     ok = adc_joy_x.init() && ok;
     ok = adc_joy_y.init() && ok;
-    return ok;
+    return clock_ok && ok;
 }

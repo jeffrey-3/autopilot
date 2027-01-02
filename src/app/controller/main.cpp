@@ -14,8 +14,9 @@ namespace {
 //                "RBTN <0|1>" right button, 1 = pressed (PA1 pulled low)
 constexpr uint32_t REPORT_PERIOD_US = 100000UL; // 10 Hz telemetry report
 
-// SysTick runs from the 4 MHz core clock with a free-running 24-bit counter.
-constexpr uint32_t TICKS_PER_US = 4;
+// SysTick runs from the 32 MHz HSE32 core clock (set in board_init) with a
+// free-running 24-bit counter.
+constexpr uint32_t TICKS_PER_US = 32;
 constexpr uint32_t TIME_MASK = 0x00FFFFFFUL;
 
 uint32_t now_ticks() {

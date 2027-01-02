@@ -35,9 +35,21 @@
 #define REG32(addr)        (*(volatile uint32_t *)(addr))
 
 /* -------------------------------------------------------------------------- */
+/* FLASH                                                                       */
+/* -------------------------------------------------------------------------- */
+#define FLASH_R_BASE          (0x58004000UL)
+#define FLASH_ACR_OFFSET      (0x00UL)
+
+#define FLASH_ACR             REG32(FLASH_R_BASE + FLASH_ACR_OFFSET)
+
+#define FLASH_ACR_LATENCY_MASK (0x7UL << 0)
+#define FLASH_ACR_LATENCY_1WS  (0x1UL << 0)
+
+/* -------------------------------------------------------------------------- */
 /* RCC                                                                         */
 /* -------------------------------------------------------------------------- */
 #define RCC_CR_OFFSET         (0x00UL)
+#define RCC_CFGR_OFFSET       (0x08UL)
 #define RCC_AHB2ENR_OFFSET    (0x4CUL)
 #define RCC_APB1ENR1_OFFSET   (0x58UL)
 #define RCC_APB1ENR2_OFFSET   (0x5CUL)
@@ -45,6 +57,7 @@
 #define RCC_CCIPR_OFFSET      (0x88UL)
 
 #define RCC_CR                REG32(RCC_BASE + RCC_CR_OFFSET)
+#define RCC_CFGR              REG32(RCC_BASE + RCC_CFGR_OFFSET)
 #define RCC_AHB2ENR           REG32(RCC_BASE + RCC_AHB2ENR_OFFSET)
 #define RCC_APB1ENR1          REG32(RCC_BASE + RCC_APB1ENR1_OFFSET)
 #define RCC_APB1ENR2          REG32(RCC_BASE + RCC_APB1ENR2_OFFSET)
@@ -53,6 +66,16 @@
 
 #define RCC_CR_HSION          (1UL << 8)  /* HSI16 (16 MHz) oscillator enable */
 #define RCC_CR_HSIRDY         (1UL << 10) /* HSI16 oscillator ready */
+#define RCC_CR_HSEON          (1UL << 16) /* HSE32 (32 MHz) oscillator enable */
+#define RCC_CR_HSERDY         (1UL << 17) /* HSE32 oscillator ready */
+#define RCC_CR_HSEPRE         (1UL << 20) /* HSE32 SYSCLK prescaler: 0 = /1, 1 = /2 */
+#define RCC_CR_HSEBYPPWR      (1UL << 21) /* TCXO input on OSC_IN / PB0-VDDTCXO */
+
+#define RCC_CFGR_SW_MASK      (0x3UL << 0)
+#define RCC_CFGR_SW_HSE32     (0x2UL << 0)
+#define RCC_CFGR_SWS_MASK     (0x3UL << 2)
+#define RCC_CFGR_SWS_HSI16    (0x1UL << 2)
+#define RCC_CFGR_SWS_HSE32    (0x2UL << 2)
 
 #define RCC_AHB2ENR_GPIOAEN   (1UL << 0)
 #define RCC_AHB2ENR_GPIOBEN   (1UL << 1)
