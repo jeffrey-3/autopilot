@@ -1,5 +1,6 @@
 #include "common/chip/sam_m10q.h"
 
+#include "platform/clock.h"
 #include "platform/i2c.h"
 
 namespace {
@@ -30,16 +31,8 @@ constexpr uint32_t KEY_MSG_OUT_NAV_PVT_I2C   = 0x20910006UL; /* CFG-MSGOUT-UBX_N
 constexpr uint32_t KEY_RATE_MEAS          = 0x30210001UL; /* CFG-RATE-MEAS (U2, ms) */
 constexpr uint16_t MEAS_PERIOD_MS         = 250;          /* 4 Hz (default constellation max is 4 Hz) */
 
-// Coarse busy-wait calibrated for the 4 MHz MSI core clock (no timer configured yet).
 void delay_us(uint32_t us) {
-    uint32_t count = us + (us / 2U);
-    __asm volatile(
-        "1:\n"
-        "subs %0, %0, #1\n"
-        "bne 1b\n"
-        : "+r"(count)
-        :
-        : "cc");
+    clock_delay_us(us);
 }
 
 void delay_ms(uint32_t ms) {

@@ -1,5 +1,6 @@
 #include "platform/i2c.h"
 
+#include "platform/clock.h"
 #include "platform/registers.h"
 
 namespace {
@@ -7,9 +8,14 @@ namespace {
 constexpr uint32_t I2C1_AF = 4UL;
 
 // RM0461 Table 218 Standard-mode (100 kHz) timing fields for tPRESC = 250 ns:
-// at 4 MHz PCLK1, PRESC = 0 gives tPRESC = 250 ns directly.
-// SCLDEL = 4 (1.25 us setup), SDADEL = 2, SCLH = 0x0F (4.0 us), SCLL = 0x13 (5.0 us) -> ~100 kHz.
-constexpr uint32_t TIMING_100KHZ = 0x00420F13UL;
+// SCLDEL = 4 (1.25 us setup), SDADEL = 2, SCLH = 0x0F (4.0 us), SCLL = 0x13 (5.0 us).
+constexpr uint32_t TIMING_100KHZ_BASE = 0x00420F13UL;
+
+uint32_t timing_100khz() {
+    // PRESC is selected so tPRESC = (PRESC + 1) / PCLK1 = 250 ns.
+    const uint32_t presc = (clock_sysclk_hz() / 4000000UL) - 1UL;
+    return ((presc & 0xFUL) << 28) | TIMING_100KHZ_BASE;
+}
 
 constexpr uint32_t POLL_TIMEOUT = 100000UL;
 
@@ -127,7 +133,7 @@ bool I2c::init() const {
 
     i2c_reg_write(I2C_CR1_OFFSET, 0); /* PE must be 0 while writing TIMINGR */
     i2c_reg_write(I2C_CR2_OFFSET, 0);
-    i2c_reg_write(I2C_TIMINGR_OFFSET, TIMING_100KHZ);
+    i2c_reg_write(I2C_TIMINGR_OFFSET, timing_100khz());
     i2c_reg_write(I2C_ICR_OFFSET, ICR_CLEAR_ALL);
     i2c_reg_write(I2C_CR1_OFFSET, I2C_CR1_PE);
     return true;

@@ -1,4 +1,5 @@
 #include "board/autopilot/board.h"
+#include "platform/clock.h"
 #include "platform/pwm.h"
 
 namespace {
@@ -137,13 +138,46 @@ void print_gps_sample(const Uart& uart, const SamM10q::Sample& s) {
     uart.write("\r\n");
 }
 
+void print_hex(const Uart& uart, const uint8_t* data, uint8_t len) {
+    static const char hex[] = "0123456789ABCDEF";
+    for (uint8_t i = 0U; i < len; ++i) {
+        if (i != 0U) {
+            uart.write_char(' ');
+        }
+        uart.write_char(hex[(data[i] >> 4) & 0x0FU]);
+        uart.write_char(hex[data[i] & 0x0FU]);
+    }
+}
+
+uint8_t build_lora_reply(char* out, uint32_t seq) {
+    const char prefix[] = "AUTO ACK ";
+    uint8_t n = 0;
+    for (uint32_t i = 0U; prefix[i] != '\0'; ++i) {
+        out[n++] = prefix[i];
+    }
+    char digits[10];
+    uint32_t d = sizeof(digits);
+    do {
+        digits[--d] = static_cast<char>('0' + (seq % 10U));
+        seq /= 10U;
+    } while (seq != 0U);
+    while (d < sizeof(digits)) {
+        out[n++] = digits[d++];
+    }
+    return n;
+}
+
 // SG90 servo: 50 Hz PWM on PA9 (TIM1_CH2), 500..2500 us pulse for 0..180 deg.
 const Pwm servo(Pwm::Timer::TIM1, 2, Gpio::Port::A, 9, 50);
 
 } // namespace
 
 int main(void) {
-    board_init();
+    if (!board_init()) {
+        uart.write("autopilot board init failed\r\n");
+        for (;;) {
+        }
+    }
 
     uart.write("hello world\r\n");
 
@@ -168,11 +202,55 @@ int main(void) {
     bool servo_ok = servo.init();
     uart.write(servo_ok ? "Servo PWM init OK (PA9 TIM1_CH2)\r\n" : "Servo PWM init failed\r\n");
 
+    // 900 MHz LoRa bring-up: listen for the controller and reply to it.
+    const bool lora_ok = lora.init();
+    if (lora_ok) {
+        uart.write("LoRa: ready 915 MHz SF7 BW125 -17 dBm\r\n");
+        if (!lora.start_receive()) {
+            uart.write("LoRa: RX start failed\r\n");
+        }
+    } else {
+        uart.write("LoRa: init failed\r\n");
+    }
+    uint32_t lora_reply_seq = 0;
+
     int32_t servo_angle = 0;
     int32_t servo_step = 10;
 
     for (;;) {
         led.toggle();
+
+        if (lora_ok) {
+            uint8_t rx_data[32];
+            uint8_t rx_len = 0U;
+            int16_t rssi_dbm = 0;
+            bool crc_ok = false;
+            if (lora.poll_receive(rx_data, rx_len,
+                                  static_cast<uint8_t>(sizeof(rx_data)),
+                                  rssi_dbm, crc_ok)) {
+                uart.write("LoRa: RX ");
+                if (!crc_ok) {
+                    uart.write("CRCERR ");
+                }
+                print_hex(uart, rx_data, rx_len);
+                uart.write(" RSSI ");
+                print_int(uart, static_cast<int32_t>(rssi_dbm));
+                uart.write(" dBm\r\n");
+
+                char reply[24];
+                const uint8_t reply_len = build_lora_reply(reply, lora_reply_seq);
+                if (lora.send(reinterpret_cast<const uint8_t*>(reply),
+                              reply_len)) {
+                    uart.write("LoRa: TX reply ok\r\n");
+                } else {
+                    uart.write("LoRa: TX reply failed\r\n");
+                }
+                ++lora_reply_seq;
+                if (!lora.start_receive()) {
+                    uart.write("LoRa: RX start failed\r\n");
+                }
+            }
+        }
 
         if (!imu_ok) {
             imu_ok = imu.init();
@@ -270,9 +348,6 @@ int main(void) {
         }
 
         uart.write("\r\n");
-
-        for (volatile uint32_t i = 0; i < 200000; ++i) {
-            __asm volatile("nop");
-        }
+        clock_delay_us(100000UL);
     }
 }

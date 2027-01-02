@@ -26,8 +26,8 @@ public:
           rx_pin_(rx_pin),
           baud_rate_(baud_rate) {}
 
-    // Configures 8N1 on the selected peripheral and pins using the 4 MHz reset
-    // PCLK kernel clock. Returns false if the peripheral/pins/baud rate are invalid.
+    // Configures 8N1 on the selected peripheral and pins using the current SYSCLK
+    // as PCLK kernel clock. Returns false if the peripheral/pins/baud rate are invalid.
     // Interrupt-driven: received bytes are buffered until read_char() takes them.
     bool init() const;
 

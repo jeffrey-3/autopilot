@@ -1,5 +1,6 @@
 #include "common/chip/ms5611.h"
 
+#include "platform/clock.h"
 #include "platform/i2c.h"
 
 namespace {
@@ -13,16 +14,8 @@ constexpr uint8_t CMD_PROM_READ_BASE    = 0xA0; /* + 2 * word_index (0..7) */
 
 constexpr uint32_t PROM_WORDS = 8;
 
-// Coarse busy-wait calibrated for the 4 MHz MSI core clock (~1.1 us per requested us).
 void delay_us(uint32_t us) {
-    uint32_t count = us + (us / 2U);
-    __asm volatile(
-        "1:\n"
-        "subs %0, %0, #1\n"
-        "bne 1b\n"
-        : "+r"(count)
-        :
-        : "cc");
+    clock_delay_us(us);
 }
 
 void delay_ms(uint32_t ms) {

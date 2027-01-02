@@ -1,12 +1,11 @@
 #include "platform/pwm.h"
 
+#include "platform/clock.h"
 #include "platform/registers.h"
 
 namespace {
 
-// MSI runs at 4 MHz out of reset; AHB and APB1/APB2 prescalers are /1, so the
-// timer kernel clock is 4 MHz (APB prescaler = 1 means timer clock = PCLK).
-constexpr uint32_t TIMER_CLOCK_HZ = 4000000UL;
+// AHB and APB1/APB2 prescalers are /1, so the timer kernel clock is SYSCLK.
 constexpr uint32_t MAX_ARR = 65534UL; /* leave room for 100 % duty (CCR = ARR + 1) */
 
 constexpr uint32_t AF1_TIM = 1UL;
@@ -75,19 +74,20 @@ bool pin_matches(Pwm::Timer timer, uint8_t channel, Gpio::Port port, uint8_t pin
 // Chooses prescaler and auto-reload values for the requested frequency.
 // Returns false if the frequency is out of range for a 16-bit timer.
 bool compute_timing(uint32_t freq_hz, uint32_t& psc, uint32_t& arr) {
-    if (freq_hz == 0UL || freq_hz > TIMER_CLOCK_HZ / 2UL) {
+    const uint32_t timer_clock_hz = clock_sysclk_hz();
+    if (freq_hz == 0UL || freq_hz > timer_clock_hz / 2UL) {
         return false;
     }
 
     uint32_t presc = 0;
-    uint32_t ticks = (TIMER_CLOCK_HZ + freq_hz / 2UL) / freq_hz;
+    uint32_t ticks = (timer_clock_hz + freq_hz / 2UL) / freq_hz;
     while (ticks > MAX_ARR + 1UL) {
         if (presc == 0xFFFFUL) {
             return false;
         }
         ++presc;
         const uint32_t denom = freq_hz * (presc + 1UL);
-        ticks = (TIMER_CLOCK_HZ + denom / 2UL) / denom;
+        ticks = (timer_clock_hz + denom / 2UL) / denom;
     }
     if (ticks < 2UL) {
         return false;

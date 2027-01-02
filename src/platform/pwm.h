@@ -31,7 +31,7 @@ public:
           complementary_(complementary) {}
 
     // Configures the timer and pin and starts PWM with 0 per mille duty.
-    // Valid frequency range is 1 Hz .. 2 MHz on the 4 MHz timer clock.
+    // Valid frequency range is 1 Hz .. half the current timer clock.
     // Returns false if the timer/channel/pin combination or frequency is invalid.
     bool init() const;
 
@@ -50,8 +50,8 @@ public:
     bool wait_high_start() const;
 
     // Non-blocking check: true while the output is in its high phase with at
-    // least min_remaining_ticks (4 MHz timer ticks, 0.25 us each) left before
-    // the falling edge. Used to start an ADC sample inside the PWM on-time.
+    // least min_remaining_ticks (current timer clock ticks) left before the
+    // falling edge. Used to start an ADC sample inside the PWM on-time.
     bool on_time_active(uint32_t min_remaining_ticks) const;
 
 private:

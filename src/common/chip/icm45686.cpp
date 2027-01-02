@@ -1,5 +1,6 @@
 #include "common/chip/icm45686.h"
 
+#include "platform/clock.h"
 #include "platform/i2c.h"
 
 namespace {
@@ -26,16 +27,8 @@ constexpr uint8_t ACCEL_CONFIG_VAL = 0x18;
 // GYRO_UI_FS_SEL = 1 (±2000 dps -> 16.384 LSB/(deg/s)), GYRO_ODR = 0x08 (200 Hz).
 constexpr uint8_t GYRO_CONFIG_VAL = 0x18;
 
-// Coarse busy-wait calibrated for the 4 MHz MSI core clock (no timer configured yet).
 void delay_us(uint32_t us) {
-    uint32_t count = us + (us / 2U); /* subs + bne (~3-4 cycles/iter) -> slightly over-delays */
-    __asm volatile(
-        "1:\n"
-        "subs %0, %0, #1\n"
-        "bne 1b\n"
-        : "+r"(count)
-        :
-        : "cc");
+    clock_delay_us(us);
 }
 
 void delay_ms(uint32_t ms) {
