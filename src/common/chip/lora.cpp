@@ -17,6 +17,7 @@ constexpr uint8_t CMD_SET_BUFFERBASEADDRESS = 0x8F;
 constexpr uint8_t CMD_SET_MODULATIONPARAMS = 0x8B;
 constexpr uint8_t CMD_SET_PACKETPARAMS = 0x8C;
 constexpr uint8_t CMD_SET_TCXOMODE = 0x97;
+constexpr uint8_t CMD_CALIBRATE = 0x89;
 constexpr uint8_t CMD_CFG_DIOIRQ = 0x08;
 constexpr uint8_t CMD_CLR_IRQSTATUS = 0x02;
 constexpr uint8_t CMD_GET_IRQSTATUS = 0x12;
@@ -50,12 +51,12 @@ constexpr uint8_t LORA_PREAMBLE = 8U;
 constexpr uint8_t LORA_CRC_ON = 0x01;
 constexpr uint8_t LORA_IQ_NORMAL = 0x00;
 
-// RFO_LP (low-power PA), max +14 dBm config, then minimum -17 dBm (0xEF).
-constexpr uint8_t PA_CONFIG_DUTY = 0x04;
-constexpr uint8_t PA_CONFIG_HPMax = 0x00;
-constexpr uint8_t PA_CONFIG_SEL_LP = 0x01;
+// RFO_HP (high-power PA), up to +14 dBm config, then minimum -9 dBm (0xF7).
+constexpr uint8_t PA_CONFIG_DUTY = 0x02;
+constexpr uint8_t PA_CONFIG_HPMax = 0x02;
+constexpr uint8_t PA_CONFIG_SEL_HP = 0x00;
 constexpr uint8_t PA_CONFIG_LUT = 0x01;
-constexpr uint8_t TX_POWER_MIN = 0xEF; // -17 dBm on LP PA
+constexpr uint8_t TX_POWER_MIN = 0xF7; // -9 dBm on HP PA
 constexpr uint8_t TX_RAMP_200US = 0x04;
 
 constexpr uint8_t TCXO_TRIM_1V7 = 0x01;
@@ -307,6 +308,13 @@ bool Lora::init() const {
         return false;
     }
 
+    // Run full radio calibration (RC64K, RC13M, PLL, ADC, image) now that
+    // HSE32 is running.
+    const uint8_t cal[1] = {0x7F};
+    if (!write_command(CMD_CALIBRATE, cal, sizeof(cal))) {
+        return false;
+    }
+
     // Modulation: SF7, BW 125 kHz, CR 4/5, LDRO off.
     const uint8_t mod[4] = {LORA_SF, LORA_BW, LORA_CR, LORA_LDRO};
     if (!write_command(CMD_SET_MODULATIONPARAMS, mod, sizeof(mod))) {
@@ -332,8 +340,8 @@ bool Lora::init() const {
         return false;
     }
 
-    // Low-power PA (RFO_LP) and minimum TX power -17 dBm.
-    const uint8_t pa[4] = {PA_CONFIG_DUTY, PA_CONFIG_HPMax, PA_CONFIG_SEL_LP,
+    // High-power PA (RFO_HP) and minimum TX power -9 dBm.
+    const uint8_t pa[4] = {PA_CONFIG_DUTY, PA_CONFIG_HPMax, PA_CONFIG_SEL_HP,
                            PA_CONFIG_LUT};
     if (!write_command(CMD_SET_PACONFIG, pa, sizeof(pa))) {
         return false;
@@ -342,7 +350,11 @@ bool Lora::init() const {
     if (!write_command(CMD_SET_TXPARAMS, tx_params, sizeof(tx_params))) {
         return false;
     }
-    if (!write_register(0x08E7, 0x18)) { // OCP for LP PA (80 mA device max)
+    // Better TX resistance to antenna mismatch for the HP PA.
+    if (!write_register(0x08D8, 0x1E)) {
+        return false;
+    }
+    if (!write_register(0x08E7, 0x38)) { // OCP for HP PA (140 mA max)
         return false;
     }
 

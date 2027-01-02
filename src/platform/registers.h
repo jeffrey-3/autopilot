@@ -406,6 +406,7 @@
 #define SYST_RVR              REG32(SYSTICK_BASE + 0x04UL)
 #define SYST_CVR              REG32(SYSTICK_BASE + 0x08UL)
 #define SYST_CSR_ENABLE       (1UL << 0)
+#define SYST_CSR_TICKINT      (1UL << 1)
 #define SYST_CSR_CLKSOURCE    (1UL << 2)
 
 /* -------------------------------------------------------------------------- */

@@ -12,22 +12,18 @@ namespace {
 //                "BTN <0|1>"  thumbstick button, 1 = pressed (PA6 pulled low)
 //                "LBTN <0|1>" left button, 1 = pressed (PA11 pulled low)
 //                "RBTN <0|1>" right button, 1 = pressed (PA1 pulled low)
-constexpr uint32_t REPORT_PERIOD_US = 100000UL; // 10 Hz telemetry report
-constexpr uint32_t LORA_TX_LOOPS = 50UL;        // ~5 s LoRa bring-up beacon
+constexpr uint32_t REPORT_PERIOD_MS = 100UL;    // 10 Hz telemetry report
+constexpr uint32_t LORA_TX_PERIOD_MS = 5000UL;  // 5 s LoRa bring-up beacon
 
-// SysTick runs from the 32 MHz HSE32 core clock (set in board_init) with a
-// free-running 24-bit counter.
-constexpr uint32_t TICKS_PER_US = 32;
-constexpr uint32_t TIME_MASK = 0x00FFFFFFUL;
+volatile uint32_t system_ms = 0U;
 
-uint32_t now_ticks() {
-    return (0UL - SYST_CVR) & TIME_MASK;
+uint32_t millis() {
+    return system_ms;
 }
 
-void delay_us(uint32_t us) {
-    const uint32_t start = now_ticks();
-    const uint32_t wait = us * TICKS_PER_US;
-    while (((now_ticks() - start) & TIME_MASK) < wait) {
+void delay_ms(uint32_t ms) {
+    const uint32_t start = millis();
+    while ((uint32_t)(millis() - start) < ms) {
     }
 }
 
@@ -103,6 +99,10 @@ uint8_t build_lora_packet(char* out, uint32_t seq) {
 
 } // namespace
 
+extern "C" void SysTick_Handler(void) {
+    ++system_ms;
+}
+
 int main(void) {
     if (!board_init()) {
         uart.write("controller board init failed\r\n");
@@ -110,10 +110,10 @@ int main(void) {
         }
     }
 
-    // SysTick as a free-running 4 MHz time base (no interrupt).
-    SYST_RVR = TIME_MASK;
+    // SysTick interrupt at 1 ms from the 32 MHz HSE32 core clock.
+    SYST_RVR = 32000UL - 1UL;
     SYST_CVR = 0;
-    SYST_CSR = SYST_CSR_ENABLE | SYST_CSR_CLKSOURCE;
+    SYST_CSR = SYST_CSR_ENABLE | SYST_CSR_TICKINT | SYST_CSR_CLKSOURCE;
 
     uart.write("controller: ready\r\n");
 
@@ -123,10 +123,10 @@ int main(void) {
     } else {
         uart.write("ESP32: BLE init failed\r\n");
     }
-    // 900 MHz LoRa bring-up: 915 MHz, SF7 BW125, -17 dBm minimum power.
+    // 900 MHz LoRa bring-up: 915 MHz, SF7 BW125, -9 dBm HP PA minimum power.
     const bool lora_ok = lora.init();
     if (lora_ok) {
-        uart.write("LoRa: ready 915 MHz SF7 BW125 -17 dBm\r\n");
+        uart.write("LoRa: ready 915 MHz SF7 BW125 -9 dBm\r\n");
         if (!lora.start_receive()) {
             uart.write("LoRa: RX start failed\r\n");
         }
@@ -137,6 +137,8 @@ int main(void) {
 
     bool spp_ready = false;
     uint32_t loops = 0;
+    uint32_t last_lora_tx_ms = 0;
+    bool lora_tx_once = false;
 
     for (;;) {
         led.toggle();
@@ -171,10 +173,12 @@ int main(void) {
             uart.write("input read error\r\n");
         }
 
-        // LoRa bring-up: send a short packet every ~5 s, listen in between,
-        // and report TX/RX status on USART2.
+        // LoRa bring-up: send a short packet every 5 s of real time, listen
+        // in between, and report TX/RX status on USART2.
         if (lora_ok) {
-            if ((loops % LORA_TX_LOOPS) == 0U) {
+            const uint32_t now_ms = millis();
+            if (!lora_tx_once ||
+                (uint32_t)(now_ms - last_lora_tx_ms) >= LORA_TX_PERIOD_MS) {
                 char packet[24];
                 const uint8_t packet_len = build_lora_packet(packet, lora_seq);
                 if (lora.send(reinterpret_cast<const uint8_t*>(packet),
@@ -184,6 +188,8 @@ int main(void) {
                     uart.write("LoRa: TX failed\r\n");
                 }
                 ++lora_seq;
+                lora_tx_once = true;
+                last_lora_tx_ms = millis();
                 if (!lora.start_receive()) {
                     uart.write("LoRa: RX start failed\r\n");
                 }
@@ -218,6 +224,6 @@ int main(void) {
         }
         ++loops;
 
-        delay_us(REPORT_PERIOD_US);
+        delay_ms(REPORT_PERIOD_MS);
     }
 }

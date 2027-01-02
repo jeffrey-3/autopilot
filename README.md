@@ -12,10 +12,10 @@ Bare-metal firmware for the STM32WLE5CC, plus PC tools to test it and view data.
   - `bldc_open` — runs a BLDC motor open-loop and sends temperature, voltage and current on UART.
   - `controller` — reads the throttle pot (PA10), thumbstick pots (PB2/PB3) and three buttons (PA6, PA11, PA1). It sends this data over Bluetooth LE through an ESP32 running ESP-AT on USART1 (PB6/PB7). USART2 (PA2/PA3) is the status console.
 
-Build and flash. All targets share `build/`, so clean first when you change target:
+Build and flash. Each target has its own directory under `build/`:
 
 ```
-make clean && make TARGET=controller
+make TARGET=controller
 make TARGET=controller flash
 ```
 

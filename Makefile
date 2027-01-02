@@ -4,8 +4,8 @@ OBJCOPY = arm-none-eabi-objcopy
 FLAGS   = -mcpu=cortex-m4 -mthumb -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
 
 SRC_DIR   = src
-BUILD_DIR = build
 TARGET    ?= autopilot
+BUILD_DIR = build/$(TARGET)
 LDSCRIPT  = $(SRC_DIR)/platform/stm32wle5cc.ld
 
 INCLUDES  = -I$(SRC_DIR)

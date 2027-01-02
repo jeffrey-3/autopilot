@@ -7,7 +7,7 @@
 // Driver for the STM32WLE5 internal sub-GHz radio in LoRa mode.
 // Bring-up configuration: 915 MHz (900 MHz ISM band), SF7, BW 125 kHz,
 // CR 4/5, CRC on, explicit header, private sync word 0x1424, and the lowest
-// TX power (-17 dBm on the low-power PA RFO_LP).
+// TX power (-9 dBm on the high-power PA RFO_HP).
 // tr_switch is the board T/R switch control pin: tx_high = true means the pin
 // is high in TX mode and low in RX mode.
 class Lora {

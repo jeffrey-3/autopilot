@@ -181,6 +181,19 @@ int main(void) {
 
     uart.write("hello world\r\n");
 
+    // 900 MHz LoRa bring-up: start listening before the slow sensor init so
+    // the controller's first beacon is not missed.
+    const bool lora_ok = lora.init();
+    if (lora_ok) {
+        uart.write("LoRa: ready 915 MHz SF7 BW125 -9 dBm\r\n");
+        if (!lora.start_receive()) {
+            uart.write("LoRa: RX start failed\r\n");
+        }
+    } else {
+        uart.write("LoRa: init failed\r\n");
+    }
+    uint32_t lora_reply_seq = 0;
+
     bool imu_ok = imu.init();
     uart.write(imu_ok ? "ICM45686 init OK at 0x69\r\n" : "ICM45686 init failed at 0x69\r\n");
 
@@ -201,18 +214,6 @@ int main(void) {
 
     bool servo_ok = servo.init();
     uart.write(servo_ok ? "Servo PWM init OK (PA9 TIM1_CH2)\r\n" : "Servo PWM init failed\r\n");
-
-    // 900 MHz LoRa bring-up: listen for the controller and reply to it.
-    const bool lora_ok = lora.init();
-    if (lora_ok) {
-        uart.write("LoRa: ready 915 MHz SF7 BW125 -17 dBm\r\n");
-        if (!lora.start_receive()) {
-            uart.write("LoRa: RX start failed\r\n");
-        }
-    } else {
-        uart.write("LoRa: init failed\r\n");
-    }
-    uint32_t lora_reply_seq = 0;
 
     int32_t servo_angle = 0;
     int32_t servo_step = 10;
