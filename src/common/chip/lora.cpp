@@ -51,12 +51,12 @@ constexpr uint8_t LORA_PREAMBLE = 8U;
 constexpr uint8_t LORA_CRC_ON = 0x01;
 constexpr uint8_t LORA_IQ_NORMAL = 0x00;
 
-// RFO_HP (high-power PA), up to +14 dBm config, then minimum -9 dBm (0xF7).
-constexpr uint8_t PA_CONFIG_DUTY = 0x02;
-constexpr uint8_t PA_CONFIG_HPMax = 0x02;
+// RFO_HP (high-power PA), max +22 dBm config and +22 dBm (0x16).
+constexpr uint8_t PA_CONFIG_DUTY = 0x04;
+constexpr uint8_t PA_CONFIG_HPMax = 0x07;
 constexpr uint8_t PA_CONFIG_SEL_HP = 0x00;
 constexpr uint8_t PA_CONFIG_LUT = 0x01;
-constexpr uint8_t TX_POWER_MIN = 0xF7; // -9 dBm on HP PA
+constexpr uint8_t TX_POWER_MAX = 0x16; // +22 dBm on HP PA
 constexpr uint8_t TX_RAMP_200US = 0x04;
 
 constexpr uint8_t TCXO_TRIM_1V7 = 0x01;
@@ -340,13 +340,13 @@ bool Lora::init() const {
         return false;
     }
 
-    // High-power PA (RFO_HP) and minimum TX power -9 dBm.
+    // High-power PA (RFO_HP) and maximum TX power +22 dBm.
     const uint8_t pa[4] = {PA_CONFIG_DUTY, PA_CONFIG_HPMax, PA_CONFIG_SEL_HP,
                            PA_CONFIG_LUT};
     if (!write_command(CMD_SET_PACONFIG, pa, sizeof(pa))) {
         return false;
     }
-    const uint8_t tx_params[2] = {TX_POWER_MIN, TX_RAMP_200US};
+    const uint8_t tx_params[2] = {TX_POWER_MAX, TX_RAMP_200US};
     if (!write_command(CMD_SET_TXPARAMS, tx_params, sizeof(tx_params))) {
         return false;
     }

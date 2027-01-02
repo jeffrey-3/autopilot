@@ -13,7 +13,6 @@ namespace {
 //                "LBTN <0|1>" left button, 1 = pressed (PA11 pulled low)
 //                "RBTN <0|1>" right button, 1 = pressed (PA1 pulled low)
 constexpr uint32_t REPORT_PERIOD_MS = 100UL;    // 10 Hz telemetry report
-constexpr uint32_t LORA_TX_PERIOD_MS = 5000UL;  // 5 s LoRa bring-up beacon
 
 volatile uint32_t system_ms = 0U;
 
@@ -79,21 +78,31 @@ void print_hex(const Uart& out, const uint8_t* data, uint8_t len) {
     }
 }
 
-uint8_t build_lora_packet(char* out, uint32_t seq) {
+void append_decimal(char* out, uint8_t& n, uint32_t value) {
+    char digits[10];
+    uint32_t d = sizeof(digits);
+    do {
+        digits[--d] = static_cast<char>('0' + (value % 10U));
+        value /= 10U;
+    } while (value != 0U);
+    while (d < sizeof(digits)) {
+        out[n++] = digits[d++];
+    }
+}
+
+// LoRa packet: "CTRL LORA <seq> JX <joystick x raw ADC 0..4095>".
+uint8_t build_lora_packet(char* out, uint32_t seq, uint16_t joy_x) {
     const char prefix[] = "CTRL LORA ";
     uint8_t n = 0;
     for (uint32_t i = 0U; prefix[i] != '\0'; ++i) {
         out[n++] = prefix[i];
     }
-    char digits[10];
-    uint32_t d = sizeof(digits);
-    do {
-        digits[--d] = static_cast<char>('0' + (seq % 10U));
-        seq /= 10U;
-    } while (seq != 0U);
-    while (d < sizeof(digits)) {
-        out[n++] = digits[d++];
-    }
+    append_decimal(out, n, seq);
+    out[n++] = ' ';
+    out[n++] = 'J';
+    out[n++] = 'X';
+    out[n++] = ' ';
+    append_decimal(out, n, joy_x);
     return n;
 }
 
@@ -123,10 +132,10 @@ int main(void) {
     } else {
         uart.write("ESP32: BLE init failed\r\n");
     }
-    // 900 MHz LoRa bring-up: 915 MHz, SF7 BW125, -9 dBm HP PA minimum power.
+    // 900 MHz LoRa bring-up: 915 MHz, SF7 BW125, +22 dBm HP PA max power.
     const bool lora_ok = lora.init();
     if (lora_ok) {
-        uart.write("LoRa: ready 915 MHz SF7 BW125 -9 dBm\r\n");
+        uart.write("LoRa: ready 915 MHz SF7 BW125 +22 dBm\r\n");
         if (!lora.start_receive()) {
             uart.write("LoRa: RX start failed\r\n");
         }
@@ -137,8 +146,6 @@ int main(void) {
 
     bool spp_ready = false;
     uint32_t loops = 0;
-    uint32_t last_lora_tx_ms = 0;
-    bool lora_tx_once = false;
 
     for (;;) {
         led.toggle();
@@ -173,26 +180,20 @@ int main(void) {
             uart.write("input read error\r\n");
         }
 
-        // LoRa bring-up: send a short packet every 5 s of real time, listen
-        // in between, and report TX/RX status on USART2.
+        // LoRa bring-up: send a short packet on every loop, listen in between,
+        // and report TX/RX status on USART2.
         if (lora_ok) {
-            const uint32_t now_ms = millis();
-            if (!lora_tx_once ||
-                (uint32_t)(now_ms - last_lora_tx_ms) >= LORA_TX_PERIOD_MS) {
-                char packet[24];
-                const uint8_t packet_len = build_lora_packet(packet, lora_seq);
-                if (lora.send(reinterpret_cast<const uint8_t*>(packet),
-                              packet_len)) {
-                    uart.write("LoRa: TX ok\r\n");
-                } else {
-                    uart.write("LoRa: TX failed\r\n");
-                }
-                ++lora_seq;
-                lora_tx_once = true;
-                last_lora_tx_ms = millis();
-                if (!lora.start_receive()) {
-                    uart.write("LoRa: RX start failed\r\n");
-                }
+            char packet[32];
+            const uint8_t packet_len = build_lora_packet(packet, lora_seq, joy_x);
+            if (lora.send(reinterpret_cast<const uint8_t*>(packet),
+                          packet_len)) {
+                uart.write("LoRa: TX ok\r\n");
+            } else {
+                uart.write("LoRa: TX failed\r\n");
+            }
+            ++lora_seq;
+            if (!lora.start_receive()) {
+                uart.write("LoRa: RX start failed\r\n");
             }
 
             uint8_t rx_data[32];

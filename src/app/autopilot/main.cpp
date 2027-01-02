@@ -167,6 +167,33 @@ uint8_t build_lora_reply(char* out, uint32_t seq) {
     return n;
 }
 
+// Finds "JX <n>" in a received packet and returns the raw joystick value
+// (clamped to 0..4095).
+bool parse_joystick_x(const uint8_t* data, uint8_t len, uint16_t& value) {
+    for (uint8_t i = 0U; (i + 3U) <= len; ++i) {
+        if ((data[i] == 'J') && (data[i + 1U] == 'X') &&
+            (data[i + 2U] == ' ')) {
+            uint32_t v = 0U;
+            bool any = false;
+            for (uint8_t j = static_cast<uint8_t>(i + 3U); j < len; ++j) {
+                if ((data[j] < '0') || (data[j] > '9')) {
+                    break;
+                }
+                v = v * 10U + static_cast<uint32_t>(data[j] - '0');
+                if (v > 4095U) {
+                    v = 4095U;
+                }
+                any = true;
+            }
+            if (any) {
+                value = static_cast<uint16_t>(v);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // SG90 servo: 50 Hz PWM on PA9 (TIM1_CH2), 500..2500 us pulse for 0..180 deg.
 const Pwm servo(Pwm::Timer::TIM1, 2, Gpio::Port::A, 9, 50);
 
@@ -185,7 +212,7 @@ int main(void) {
     // the controller's first beacon is not missed.
     const bool lora_ok = lora.init();
     if (lora_ok) {
-        uart.write("LoRa: ready 915 MHz SF7 BW125 -9 dBm\r\n");
+        uart.write("LoRa: ready 915 MHz SF7 BW125 +22 dBm\r\n");
         if (!lora.start_receive()) {
             uart.write("LoRa: RX start failed\r\n");
         }
@@ -215,9 +242,6 @@ int main(void) {
     bool servo_ok = servo.init();
     uart.write(servo_ok ? "Servo PWM init OK (PA9 TIM1_CH2)\r\n" : "Servo PWM init failed\r\n");
 
-    int32_t servo_angle = 0;
-    int32_t servo_step = 10;
-
     for (;;) {
         led.toggle();
 
@@ -237,6 +261,19 @@ int main(void) {
                 uart.write(" RSSI ");
                 print_int(uart, static_cast<int32_t>(rssi_dbm));
                 uart.write(" dBm\r\n");
+
+                // Move the servo from the controller's joystick X value:
+                // 0..4095 maps to 0..180 deg (25..125 per mille, 500..2500 us).
+                uint16_t jx = 0U;
+                if (crc_ok && parse_joystick_x(rx_data, rx_len, jx) &&
+                    servo_ok) {
+                    const uint16_t permille = static_cast<uint16_t>(
+                        25U + (static_cast<uint32_t>(jx) * 100U + 2047U) / 4095U);
+                    if (!servo.set_duty(permille)) {
+                        uart.write("Servo PWM set duty failed\r\n");
+                        servo_ok = false;
+                    }
+                }
 
                 char reply[24];
                 const uint8_t reply_len = build_lora_reply(reply, lora_reply_seq);
@@ -328,23 +365,6 @@ int main(void) {
             } else {
                 uart.write("ADC PB3 read error\r\n");
                 adc_pb3_ok = false;
-            }
-        }
-
-        if (servo_ok) {
-            /* Map 0..180 deg to 25..125 per mille (500..2500 us of 20 ms). */
-            const uint16_t permille = static_cast<uint16_t>(25 + (servo_angle * 100) / 180);
-            if (!servo.set_duty(permille)) {
-                uart.write("Servo PWM set duty failed\r\n");
-                servo_ok = false;
-            }
-            servo_angle += servo_step;
-            if (servo_angle >= 180) {
-                servo_angle = 180;
-                servo_step = -10;
-            } else if (servo_angle <= 0) {
-                servo_angle = 0;
-                servo_step = 10;
             }
         }
 
