@@ -11,6 +11,8 @@
 #define AHB2PERIPH_BASE    (PERIPH_BASE + 0x08000000UL)
 
 #define RCC_BASE           (0x58000000UL)
+#define PWR_BASE           (0x58000400UL)
+#define SUBGHZSPI_BASE     (0x58010000UL)
 #define GPIOA_BASE         (AHB2PERIPH_BASE + 0x0000UL)
 #define GPIOB_BASE         (AHB2PERIPH_BASE + 0x0400UL)
 #define GPIOC_BASE         (AHB2PERIPH_BASE + 0x0800UL)
@@ -54,7 +56,9 @@
 #define RCC_APB1ENR1_OFFSET   (0x58UL)
 #define RCC_APB1ENR2_OFFSET   (0x5CUL)
 #define RCC_APB2ENR_OFFSET    (0x60UL)
+#define RCC_APB3ENR_OFFSET    (0x64UL)
 #define RCC_CCIPR_OFFSET      (0x88UL)
+#define RCC_CSR_OFFSET        (0x94UL)
 
 #define RCC_CR                REG32(RCC_BASE + RCC_CR_OFFSET)
 #define RCC_CFGR              REG32(RCC_BASE + RCC_CFGR_OFFSET)
@@ -62,7 +66,9 @@
 #define RCC_APB1ENR1          REG32(RCC_BASE + RCC_APB1ENR1_OFFSET)
 #define RCC_APB1ENR2          REG32(RCC_BASE + RCC_APB1ENR2_OFFSET)
 #define RCC_APB2ENR           REG32(RCC_BASE + RCC_APB2ENR_OFFSET)
+#define RCC_APB3ENR           REG32(RCC_BASE + RCC_APB3ENR_OFFSET)
 #define RCC_CCIPR             REG32(RCC_BASE + RCC_CCIPR_OFFSET)
+#define RCC_CSR               REG32(RCC_BASE + RCC_CSR_OFFSET)
 
 #define RCC_CR_HSION          (1UL << 8)  /* HSI16 (16 MHz) oscillator enable */
 #define RCC_CR_HSIRDY         (1UL << 10) /* HSI16 oscillator ready */
@@ -94,6 +100,11 @@
 #define RCC_APB2ENR_TIM16EN   (1UL << 17)
 #define RCC_APB2ENR_TIM17EN   (1UL << 18)
 
+#define RCC_APB3ENR_SUBGHZSPIEN (1UL << 0)
+
+#define RCC_CSR_RFRSTF        (1UL << 14) /* radio in reset status */
+#define RCC_CSR_RFRST         (1UL << 15) /* radio reset active */
+
 /* RCC_CCIPR kernel clock mux fields (00 = PCLK for USART1/USART2/LPUART1) */
 #define RCC_CCIPR_USART1SEL_Pos   (0U)
 #define RCC_CCIPR_USART1SEL_Msk   (0x3UL << RCC_CCIPR_USART1SEL_Pos)
@@ -111,6 +122,51 @@
 #define RCC_CCIPR_ADCSEL_Pos      (28U)
 #define RCC_CCIPR_ADCSEL_MASK     (0x3UL << RCC_CCIPR_ADCSEL_Pos)
 #define RCC_CCIPR_ADCSEL_HSI      (0x1UL << RCC_CCIPR_ADCSEL_Pos)
+
+/* -------------------------------------------------------------------------- */
+/* PWR                                                                         */
+/* -------------------------------------------------------------------------- */
+#define PWR_CR1_OFFSET        (0x00UL)
+#define PWR_SR2_OFFSET        (0x14UL)
+#define PWR_SCR_OFFSET        (0x18UL)
+#define PWR_SUBGHZSPICR_OFFSET (0x90UL)
+
+#define PWR_CR1               REG32(PWR_BASE + PWR_CR1_OFFSET)
+#define PWR_SR2               REG32(PWR_BASE + PWR_SR2_OFFSET)
+#define PWR_SCR               REG32(PWR_BASE + PWR_SCR_OFFSET)
+#define PWR_SUBGHZSPICR       REG32(PWR_BASE + PWR_SUBGHZSPICR_OFFSET)
+
+#define PWR_CR1_SUBGHZSPINSSSEL (1UL << 3) /* 0 = software NSS */
+#define PWR_SR2_RFBUSYS       (1UL << 1)
+#define PWR_SR2_RFBUSYMS      (1UL << 2)
+#define PWR_SCR_CWRFBUSYF     (1UL << 11)
+#define PWR_SUBGHZSPICR_NSS   (1UL << 15) /* 1 = NSS high (unselected) */
+
+/* -------------------------------------------------------------------------- */
+/* SUBGHZSPI (internal sub-GHz radio SPI)                                      */
+/* -------------------------------------------------------------------------- */
+#define SUBGHZSPI_CR1_OFFSET  (0x00UL)
+#define SUBGHZSPI_CR2_OFFSET  (0x04UL)
+#define SUBGHZSPI_SR_OFFSET   (0x08UL)
+#define SUBGHZSPI_DR_OFFSET   (0x0CUL)
+
+#define SUBGHZSPI_CR1         REG32(SUBGHZSPI_BASE + SUBGHZSPI_CR1_OFFSET)
+#define SUBGHZSPI_CR2         REG32(SUBGHZSPI_BASE + SUBGHZSPI_CR2_OFFSET)
+#define SUBGHZSPI_SR          REG32(SUBGHZSPI_BASE + SUBGHZSPI_SR_OFFSET)
+#define SUBGHZSPI_DR          REG32(SUBGHZSPI_BASE + SUBGHZSPI_DR_OFFSET)
+#define SUBGHZSPI_DR_ADDR     (SUBGHZSPI_BASE + SUBGHZSPI_DR_OFFSET)
+
+#define SUBGHZSPI_CR1_MSTR    (1UL << 2)
+#define SUBGHZSPI_CR1_BR_DIV8 (0x2UL << 3) /* PCLK / 8 = 4 MHz */
+#define SUBGHZSPI_CR1_SPE     (1UL << 6)
+#define SUBGHZSPI_CR1_SSI     (1UL << 8)
+#define SUBGHZSPI_CR1_SSM     (1UL << 9)
+
+#define SUBGHZSPI_CR2_DS_8BIT (0x7UL << 8)
+#define SUBGHZSPI_CR2_FRXTH   (1UL << 12)
+
+#define SUBGHZSPI_SR_RXNE     (1UL << 0)
+#define SUBGHZSPI_SR_TXE      (1UL << 1)
 
 /* -------------------------------------------------------------------------- */
 /* GPIO                                                                        */

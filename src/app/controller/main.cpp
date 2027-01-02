@@ -13,6 +13,7 @@ namespace {
 //                "LBTN <0|1>" left button, 1 = pressed (PA11 pulled low)
 //                "RBTN <0|1>" right button, 1 = pressed (PA1 pulled low)
 constexpr uint32_t REPORT_PERIOD_US = 100000UL; // 10 Hz telemetry report
+constexpr uint32_t LORA_TX_LOOPS = 50UL;        // ~5 s LoRa bring-up beacon
 
 // SysTick runs from the 32 MHz HSE32 core clock (set in board_init) with a
 // free-running 24-bit counter.
@@ -52,6 +53,54 @@ void send_value(const EspAt& bt, const char* tag, uint32_t value) {
     bt.write(line);
 }
 
+void print_uint(const Uart& out, uint32_t value) {
+    char digits[11];
+    uint32_t i = sizeof(digits) - 1U;
+    digits[i] = '\0';
+    do {
+        digits[--i] = static_cast<char>('0' + (value % 10U));
+        value /= 10U;
+    } while (value != 0U);
+    out.write(&digits[i]);
+}
+
+void print_int(const Uart& out, int32_t value) {
+    if (value < 0) {
+        out.write("-");
+        value = -value;
+    }
+    print_uint(out, static_cast<uint32_t>(value));
+}
+
+void print_hex(const Uart& out, const uint8_t* data, uint8_t len) {
+    static const char hex[] = "0123456789ABCDEF";
+    for (uint8_t i = 0U; i < len; ++i) {
+        if (i != 0U) {
+            out.write_char(' ');
+        }
+        out.write_char(hex[(data[i] >> 4) & 0x0FU]);
+        out.write_char(hex[data[i] & 0x0FU]);
+    }
+}
+
+uint8_t build_lora_packet(char* out, uint32_t seq) {
+    const char prefix[] = "CTRL LORA ";
+    uint8_t n = 0;
+    for (uint32_t i = 0U; prefix[i] != '\0'; ++i) {
+        out[n++] = prefix[i];
+    }
+    char digits[10];
+    uint32_t d = sizeof(digits);
+    do {
+        digits[--d] = static_cast<char>('0' + (seq % 10U));
+        seq /= 10U;
+    } while (seq != 0U);
+    while (d < sizeof(digits)) {
+        out[n++] = digits[d++];
+    }
+    return n;
+}
+
 } // namespace
 
 int main(void) {
@@ -74,6 +123,18 @@ int main(void) {
     } else {
         uart.write("ESP32: BLE init failed\r\n");
     }
+    // 900 MHz LoRa bring-up: 915 MHz, SF7 BW125, -17 dBm minimum power.
+    const bool lora_ok = lora.init();
+    if (lora_ok) {
+        uart.write("LoRa: ready 915 MHz SF7 BW125 -17 dBm\r\n");
+        if (!lora.start_receive()) {
+            uart.write("LoRa: RX start failed\r\n");
+        }
+    } else {
+        uart.write("LoRa: init failed\r\n");
+    }
+    uint32_t lora_seq = 0;
+
     bool spp_ready = false;
     uint32_t loops = 0;
 
@@ -108,6 +169,42 @@ int main(void) {
             }
         } else {
             uart.write("input read error\r\n");
+        }
+
+        // LoRa bring-up: send a short packet every ~5 s, listen in between,
+        // and report TX/RX status on USART2.
+        if (lora_ok) {
+            if ((loops % LORA_TX_LOOPS) == 0U) {
+                char packet[24];
+                const uint8_t packet_len = build_lora_packet(packet, lora_seq);
+                if (lora.send(reinterpret_cast<const uint8_t*>(packet),
+                              packet_len)) {
+                    uart.write("LoRa: TX ok\r\n");
+                } else {
+                    uart.write("LoRa: TX failed\r\n");
+                }
+                ++lora_seq;
+                if (!lora.start_receive()) {
+                    uart.write("LoRa: RX start failed\r\n");
+                }
+            }
+
+            uint8_t rx_data[32];
+            uint8_t rx_len = 0U;
+            int16_t rssi_dbm = 0;
+            bool crc_ok = false;
+            if (lora.poll_receive(rx_data, rx_len,
+                                  static_cast<uint8_t>(sizeof(rx_data)),
+                                  rssi_dbm, crc_ok)) {
+                uart.write("LoRa: RX ");
+                if (!crc_ok) {
+                    uart.write("CRCERR ");
+                }
+                print_hex(uart, rx_data, rx_len);
+                uart.write(" RSSI ");
+                print_int(uart, rssi_dbm);
+                uart.write(" dBm\r\n");
+            }
         }
 
         // ESP32 link (USART1 on PB6 TX / PB7 RX): enter BLE SPP transparent

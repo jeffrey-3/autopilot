@@ -12,6 +12,8 @@ const Adc adc_joy_y(Gpio::Port::B, 3);
 const Gpio button(Gpio::Port::A, 6);
 const Gpio left_button(Gpio::Port::A, 11);
 const Gpio right_button(Gpio::Port::A, 1);
+const Gpio rf_switch(Gpio::Port::A, 9); // board-specific T/R switch: high = RX, low = TX
+const Lora lora(rf_switch, false);      // tx_high = false: TX drives PA9 low
 
 bool board_init() {
     const bool clock_ok = clock_init_hse32();
@@ -20,6 +22,10 @@ bool board_init() {
     button.init_input_pullup();
     left_button.init_input_pullup();
     right_button.init_input_pullup();
+
+    // Default the LoRa T/R switch to RX (PA9 high) until the radio transmits.
+    rf_switch.init_output();
+    rf_switch.set();
 
     bool ok = uart.init();
     ok = uart_esp32.init() && ok;
